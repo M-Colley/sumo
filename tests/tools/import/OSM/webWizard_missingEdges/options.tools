@@ -1,1 +1,1 @@
---test-output test tools/osmWebWizard.py
+-c scenario.webwizcfg tools/osmWebWizard.py

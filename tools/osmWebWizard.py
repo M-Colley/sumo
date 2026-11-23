@@ -35,7 +35,7 @@ import shutil
 from zipfile import ZipFile
 import base64
 import ssl
-import collections
+import math
 import gettext
 from http.server import HTTPServer, SimpleHTTPRequestHandler
 from urllib.parse import urlsplit, parse_qs
@@ -51,6 +51,16 @@ from webWizard.SimpleWebSocketServer import SimpleWebSocketServer, WebSocket
 
 SUMO_HOME = os.environ.get("SUMO_HOME", os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 DEFAULT_PORT = 8010
+PT_MODES = ("bus", "tram", "train", "subway", "light_rail", "monorail", "trolleybus",
+            "minibus", "share_taxi", "aerialway", "ferry")
+SCENARIO_FLAGS = (
+    ("polygons", "poly", "Import polygons"),
+    ("public-transport", "publicTransport", "Import public transport"),
+    ("left-hand", "leftHand", "Build a left-hand traffic network"),
+    ("decal", "decal", "Download satellite background images"),
+    ("car-only-network", "carOnlyNetwork", "Restrict the network to car traffic and selected public transport"),
+)
+LEGACY_DEMAND = "passenger:6f5,bicycle:2f2,pedestrian:4,ship:1f40"
 
 try:
     basestring
@@ -202,9 +212,11 @@ class Builder(object):
         # output name for the net file, will be used by osmBuild, randomTrips and sumo-gui
         self.filename("net", ".net.xml.gz")
 
-        if self.data.get("coords") is None:
-            # fixed input testing mode
-            self.files["osm"] = self.data['osm']
+        if self.data.get("osm"):
+            osmFiles = self.data["osm"]
+            if isinstance(osmFiles, str):
+                osmFiles = [osmFiles]
+            osmFiles = list(map(os.path.abspath, osmFiles))
         else:
             self.report(self.TL("Downloading map data"))
             osmArgs = ["-b=" + (",".join(map(str, self.data["coords"]))), "-p", self.prefix, "-d", self.tmp, "-z"]
@@ -219,11 +231,13 @@ class Builder(object):
             # cannot write config by calling osmGet.get because saving config triggers sys.exit()
             subprocess.call([sys.executable, osmGet.__file__] + osmArgs + ['-C', self.files['ogc']])
             osmGet.get(osmArgs)
+            osmFiles = [self.files["osm"]]
 
-        if not os.path.exists(self.files["osm"]):
-            raise RuntimeError("Download failed")
+        if not osmFiles or not all(os.path.isfile(path) for path in osmFiles):
+            raise RuntimeError("Missing OSM input")
+        self.osmInputs = osmFiles
 
-        options = ["-f", self.files["osm"], "-p", self.prefix, "-d", self.tmp, "-z"]
+        options = ["-f", ",".join(self.getRelative(osmFiles)), "-p", self.prefix, "-d", self.tmp, "-z"]
 
         self.additionalFiles = []
         self.routenames = []
@@ -293,6 +307,10 @@ class Builder(object):
 
         self.report(self.TL("Converting map data"))
         osmBuild.build(options)
+        if not os.path.isfile(self.files["net"]):
+            raise RuntimeError("Could not build a SUMO network from the OSM input")
+        if self.data["poly"] and not os.path.isfile(self.files["poly"]):
+            raise RuntimeError("Could not build polygons from the OSM input")
         ptOptions = None
         hasPTFlows = False
         begin = self.data.get("begin", 0)
@@ -442,9 +460,44 @@ class Builder(object):
 
         return opts
 
+    def saveScenarioConfig(self):
+        """Save the build options and retain local inputs beside the configuration."""
+        self.filename("scenarioConfig", ".webwizcfg")
+        self.replayInputs = []
+        for index, path in enumerate(self.osmInputs):
+            if os.path.dirname(path) == self.tmp:
+                destination = path
+            else:
+                suffix = ".osm.xml.gz" if path.endswith(".gz") else ".osm.xml"
+                destination = os.path.join(self.tmp, "osm-source-%s%s" % (index, suffix))
+                shutil.copyfile(path, destination)
+            self.replayInputs.append(destination)
+        modes = [mode for mode, enabled in (self.data.get("ptModes") or {}).items() if enabled]
+        demand = ["%s:%sf%s" % (mode, opts["count"], opts.get("fringeFactor", 1))
+                  for mode, opts in sorted(self.data["vehicles"].items())]
+        args = ["--build", "--osm-file", ",".join(self.getRelative(self.replayInputs)),
+                "--begin", self.data.get("begin", 0), "--duration", self.data["duration"],
+                "--pt-modes", ",".join(modes), "--tile-zoom", self.data.get("tileZoom") or 17,
+                "--language", self.data.get("language") or "en", "--demand", ",".join(demand)]
+        for flag, field, _ in SCENARIO_FLAGS:
+            args += ["--" + flag, "true" if self.data.get(field) else "false"]
+        if self.data.get("coords"):
+            args += ["--bbox", ",".join(map(str, self.data["coords"]))]
+        if "roadTypes" in self.data:
+            args += ["--road-types", json.dumps(self.data["roadTypes"], sort_keys=True)]
+        if self.data.get("osmMirror"):
+            args += ["--osm-mirror", self.data["osmMirror"]]
+        if self.data.get("options"):
+            args += ["--netconvert-options=" + self.data["options"]]
+        if self.data.get("verbose"):
+            args.append("--verbose")
+        with open(self.files["scenarioConfig"], "w", encoding="utf-8") as config:
+            config.write(get_options(args).config_as_string)
+
     def makeConfigFile(self):
         "Save the configuration for SUMO in a file"
 
+        self.saveScenarioConfig()
         self.report(self.TL("Generating configuration file"))
 
         self.filename("guisettings", ".view.xml")
@@ -494,7 +547,7 @@ class Builder(object):
         if len(self.additionalFiles) > 0:
             opts += ["-a", ",".join(self.getRelative(self.additionalFiles))]
 
-        subprocess.call(opts, cwd=self.tmp)
+        subprocess.check_call(opts, cwd=self.tmp)
 
     def createBatch(self):
         "Create a batch / bash file "
@@ -514,7 +567,7 @@ class Builder(object):
 
         subprocess.Popen([sumogui, "-c", self.files["config"]], cwd=self.tmp)
 
-    def createZip(self):
+    def createZip(self, encode=True):
         "Create a zip file with everything inside which SUMO GUI needs, returns it base64 encoded"
 
         self.report(self.TL("Building zip file"))
@@ -522,23 +575,17 @@ class Builder(object):
         self.filename("zip", ".zip")
 
         with ZipFile(self.files["zip"], "w") as zipfile:
-            files = ["net", "guisettings", "config", "run.bat"]
+            uses = ("net", "guisettings", "config", "run.bat", "scenarioConfig", "build.bat")
+            files = [self.files[use] for use in uses if use in self.files]
+            files += self.replayInputs + self.routenames + self.additionalFiles
+            background = os.path.join(self.tmp, "background_images")
+            for folder, _, names in os.walk(background):
+                files.extend(os.path.join(folder, name) for name in names)
+            for name in dict.fromkeys(files):
+                zipfile.write(name, os.path.relpath(name, self.tmp))
 
-            if self.data["vehicles"] or self.data["publicTransport"]:
-                files += ["build.bat"]
-
-            if self.data["poly"]:
-                files += ["poly"]
-
-            # translate the pseudo file names to real file names
-            files = list(map(lambda name: self.files[name], files))
-
-            if self.data["vehicles"]:
-                files += self.routenames
-
-            # add the files to the zip
-            for name in files:
-                zipfile.write(name)
+        if not encode:
+            return None
 
         # now open the zip file as raw
         with open(self.files["zip"], "rb") as zipfile:
@@ -571,6 +618,7 @@ class OSMImporterWebSocket(WebSocket):
         thread.start()
 
     def build(self, data):
+        data.pop("osm", None)  # Local map files belong to the command-line build interface.
         if self.outputDir is not None:
             data['outputDir'] = self.outputDir
         builder = Builder(data, self.local)
@@ -617,6 +665,7 @@ class OSMImporterHTTPHandler(SimpleHTTPRequestHandler):
         self.steps -= 1
 
     def build(self, data):
+        data.pop("osm", None)  # Local map files belong to the command-line build interface.
         if self.server.output is not None:
             data['outputDir'] = self.server.output
         builder = Builder(data, self.server.local)
@@ -633,7 +682,7 @@ class OSMImporterHTTPHandler(SimpleHTTPRequestHandler):
             if self.server.local:
                 builder.openSUMO()
             else:
-                self.server.messages.append(b"zip " + builder.createZip())
+                self.server.messages.append("zip " + builder.createZip().decode("ascii"))
                 builder.finalize()
         except ssl.CertificateError:
             self.report(builder.TL("Error with SSL certificate, try 'pip install -U certifi'."))
@@ -719,7 +768,11 @@ def get_options(args=None):
     parser.add_argument("--remote", action="store_true", default=False,
                         help="In remote mode, SUMO GUI will not be automatically opened instead a zip file " +
                         "will be generated.")
-    parser.add_argument("--osm-file", default="osm_bbox.osm.xml", dest="osmFile", help="use input file from path.")
+    parser.add_argument("--build", action="store_true", default=False,
+                        help="Build the scenario without launching the browser or SUMO.")
+    parser.add_argument("--osm-file", type=parser.file_list, fix_path=True, dest="osmFile",
+                        help="Use local OSM data. For multiple inputs, give comma-separated paths "
+                        "with subsequent relative paths based on the first input's directory.")
     parser.add_argument("--test-output", dest="testOutputDir",
                         help="Run with pre-defined options on file 'osm_bbox.osm.xml' and " +
                         "write output to the given directory.")
@@ -737,53 +790,105 @@ def get_options(args=None):
     parser.add_argument("-e", "--end", default=900, type=sumolib.miscutils.parseTime,
                         help="Defines the end time for the scenario.")
     parser.add_argument("-n", "--netconvert-options", help="additional comma-separated options for netconvert")
-    parser.add_argument("--demand", default="passenger:6f5,bicycle:2f2,pedestrian:4,ship:1f40",
-                        help="Traffic demand definition for non-interactive mode.")
+    parser.add_argument("--duration", type=sumolib.miscutils.parseTime, help="Scenario duration, overriding --end.")
+    for flag, field, help_text in SCENARIO_FLAGS:
+        parser.add_argument("--" + flag, dest=field, nargs="?", const="true", choices=("true", "false"), help=help_text)
+    parser.add_argument("--pt-modes", default=",".join(PT_MODES),
+                        help="Comma-separated public transport modes. Use an empty string for no modes.")
+    parser.add_argument("--tile-zoom", type=int, default=17, help="Satellite image zoom level.")
+    parser.add_argument("--road-types", help="OSM type filters as a JSON object with lists of strings.")
+    parser.add_argument("--osm-mirror", help="Overpass server URL for the map download.")
+    parser.add_argument("--demand", help="Comma-separated CLASS:COUNTfFRINGE values. The fringe factor is optional.")
     return parser.parse_args(args)
+
+
+def scenario_data(options):
+    """Translate CLI options to the scenario data accepted from the web interface."""
+    legacy = options.testOutputDir is not None
+    demand = {}
+    demand_string = options.demand
+    if demand_string is None:
+        demand_string = LEGACY_DEMAND if legacy else ""
+    for item in demand_string.split(","):
+        if not item:
+            continue
+        vehicle, separator, value = item.partition(":")
+        count, _, fringe = value.partition("f")
+        if not separator or vehicle not in vehicleNames:
+            raise ValueError("Invalid traffic demand: %s" % item)
+        try:
+            count_value = float(count)
+            fringe_value = float(fringe or 1)
+        except ValueError:
+            raise ValueError("Invalid traffic demand: %s" % item)
+        if not math.isfinite(count_value) or not math.isfinite(fringe_value) or min(count_value, fringe_value) < 0:
+            raise ValueError("Invalid traffic demand: %s" % item)
+        demand[vehicle] = {"count": count, "fringeFactor": fringe or "1"}
+
+    coords = [float(value) for value in options.bbox.split(",")] if options.bbox else None
+    if coords is not None and (len(coords) != 4 or not all(map(math.isfinite, coords)) or
+                               not -180 <= coords[0] < coords[2] <= 180 or
+                               not -90 <= coords[1] < coords[3] <= 90):
+        raise ValueError("Expected --bbox west,south,east,north with increasing coordinates.")
+    osmFiles = []
+    if options.osmFile:
+        first, *others = options.osmFile.split(",")
+        first = os.path.abspath(first)
+        osmFiles = [first] + [os.path.join(os.path.dirname(first), path) for path in others]
+    elif coords is None and legacy:
+        osmFiles = [os.path.abspath("osm_bbox.osm.xml")]
+    elif coords is None:
+        raise ValueError("Specify --osm-file or --bbox to build a scenario.")
+
+    ptModes = options.pt_modes.split(",") if options.pt_modes else []
+    if any(mode not in PT_MODES for mode in ptModes):
+        raise ValueError("Unknown public transport mode in --pt-modes.")
+    duration = options.duration if options.duration is not None else options.end - options.begin
+    if not math.isfinite(duration) or duration < 0:
+        raise ValueError("Scenario duration must be finite and nonnegative.")
+    data = {
+        "begin": options.begin, "duration": duration, "vehicles": demand,
+        "coords": coords, "osm": osmFiles, "ptModes": dict.fromkeys(ptModes, True),
+        "tileZoom": options.tile_zoom, "language": options.language or "en", "verbose": options.verbose,
+        "options": options.netconvert_options,
+    }
+    legacy_defaults = {"poly": coords is None, "publicTransport": True} if legacy else {}
+    for _, field, _ in SCENARIO_FLAGS:
+        value = getattr(options, field)
+        data[field] = legacy_defaults.get(field, False) if value is None else value == "true"
+    if options.road_types is not None:
+        roadTypes = json.loads(options.road_types)
+        if not isinstance(roadTypes, dict) or not all(
+                isinstance(group, list) and all(isinstance(value, str) for value in group)
+                for group in roadTypes.values()):
+            raise ValueError("Expected a JSON object of string lists for --road-types.")
+        data["roadTypes"] = roadTypes
+    if options.osm_mirror:
+        data["osmMirror"] = options.osm_mirror
+    if options.testOutputDir or options.outputDir:
+        data["outputDir"] = options.testOutputDir or options.outputDir
+    return data
 
 
 def main(options):
     if options.port is None:
         options.port = DEFAULT_PORT if options.remote else 0
-    if options.testOutputDir is not None:
-        demand = collections.defaultdict(dict)
-        for mode in options.demand.split(","):
-            k, v = mode.split(":")
-            if "f" in v:
-                demand[k]['count'], demand[k]['fringeFactor'] = v.split("f")
-            else:
-                demand[k]['count'] = v
-        data = {u'begin': options.begin,
-                u'duration': options.end - options.begin,
-                u'vehicles': demand,
-                u'osm': os.path.abspath(options.osmFile),
-                u'poly': options.bbox is None,  # reduce download size
-                u'publicTransport': True,
-                u'ptModes': {'bus': True,
-                             'tram': True,
-                             'train': True,
-                             'subway': True,
-                             'light_rail': True,
-                             'monorail': True,
-                             'trolleybus': True,
-                             'minibus': True,
-                             'share_taxi': True,
-                             'aerialway': True,
-                             'ferry': True},
-                u'leftHand': False,
-                u'decal': False,
-                u'verbose': options.verbose,
-                u'carOnlyNetwork': False,
-                u'outputDir': options.testOutputDir,
-                u'coords': options.bbox.split(",") if options.bbox else None,
-                u'options': options.netconvert_options,
-                }
+    if options.build or options.testOutputDir is not None:
+        try:
+            data = scenario_data(options)
+        except ValueError as error:
+            sys.exit(str(error))
         builder = Builder(data, True)
-        builder.build()
-        builder.makeConfigFile()
-        builder.createBatch()
-        if not options.remote:
-            subprocess.call([sumolib.checkBinary("sumo"), "-c", builder.files["config"]])
+        try:
+            builder.build()
+            builder.makeConfigFile()
+            builder.createBatch()
+            if options.testOutputDir is not None and not options.remote:
+                subprocess.call([sumolib.checkBinary("sumo"), "-c", builder.files["config"]])
+            elif options.build and options.remote:
+                builder.createZip(encode=False)
+        finally:
+            os.chdir(builder.origDir)
     elif options.web_socket:
         # everything concerning web sockets is considered legacy
         OSMImporterWebSocket.local = options.testOutputDir is not None or not options.remote

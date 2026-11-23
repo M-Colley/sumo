@@ -155,3 +155,17 @@ about the SUMO scenario files, please consult the other
 Please note that depending on your SUMO version some of these files may have an additional *.gz* suffix.
 The SUMO tools (including sumo-gui and netedit) will still be able to process them but to view or modify
 them in a text editor you will need to unzip them (for instance with gunzip or 7z).
+
+## Building from the command line
+
+Use **--build** to generate a scenario without opening the browser or starting SUMO. Pass a local OSM input with **--osm-file**, or use **--bbox west,south,east,north** to download an area. The local input takes precedence when you supply both. Use **--help** to list the scenario options.
+
+```bash
+python osmWebWizard.py --build --osm-file map.osm.xml --duration 900 --polygons --demand passenger:12f5 -o scenario
+```
+
+Use **--save-configuration** to save your command-line options to a SUMO-style configuration file. Paths in **--osm-file** entries are relative to the configuration file. Every generated scenario includes an `osm.webwizcfg` file and its OSM input. To reproduce a downloaded scenario, extract the archive and point **--configuration-file** at that file.
+
+```bash
+python osmWebWizard.py -c downloaded/osm.webwizcfg -o rebuilt
+```

@@ -1,7 +1,8 @@
 <configuration>
     <web-socket value="False" type="bool" help="Create a (legacy) websocket instead of running a http server." category="processing"/>
     <remote value="False" type="bool" help="In remote mode, SUMO GUI will not be automatically opened instead a zip file will be generated." category="processing"/>
-    <osm-file value="osm_bbox.osm.xml" type="string" help="use input file from path." category="processing"/>
+    <build value="False" type="bool" help="Build the scenario without launching the browser or SUMO." category="processing"/>
+    <osm-file value="None" type="file" help="Use local OSM data. For multiple inputs, give comma-separated paths with subsequent relative paths based on the first input's directory." category="processing" listSeparator=","/>
     <test-output value="None" type="string" help="Run with pre-defined options on file 'osm_bbox.osm.xml' and write output to the given directory." category="processing"/>
     <bbox value="None" type="string" help="bounding box to retrieve in geo coordinates west,south,east,north." category="processing"/>
     <output value="None" type="string" help="Write output to the given folder rather than creating a name based on the timestamp" category="processing"/>
@@ -12,5 +13,15 @@
     <begin value="0" type="time" help="Defines the begin time for the scenario." category="processing"/>
     <end value="900" type="time" help="Defines the end time for the scenario." category="processing"/>
     <netconvert-options value="None" type="string" help="additional comma-separated options for netconvert" category="processing"/>
-    <demand value="passenger:6f5,bicycle:2f2,pedestrian:4,ship:1f40" type="string" help="Traffic demand definition for non-interactive mode." category="processing"/>
+    <duration value="None" type="time" help="Scenario duration, overriding --end." category="processing"/>
+    <polygons value="None" type="string" help="Import polygons" category="processing" listSeparator=" "/>
+    <public-transport value="None" type="string" help="Import public transport" category="processing" listSeparator=" "/>
+    <left-hand value="None" type="string" help="Build a left-hand traffic network" category="processing" listSeparator=" "/>
+    <decal value="None" type="string" help="Download satellite background images" category="processing" listSeparator=" "/>
+    <car-only-network value="None" type="string" help="Restrict the network to car traffic and selected public transport" category="processing" listSeparator=" "/>
+    <pt-modes value="bus,tram,train,subway,light_rail,monorail,trolleybus,minibus,share_taxi,aerialway,ferry" type="string" help="Comma-separated public transport modes. Use an empty string for no modes." category="processing"/>
+    <tile-zoom value="17" type="int" help="Satellite image zoom level." category="processing"/>
+    <road-types value="None" type="string" help="OSM type filters as a JSON object with lists of strings." category="processing"/>
+    <osm-mirror value="None" type="string" help="Overpass server URL for the map download." category="processing"/>
+    <demand value="None" type="string" help="Comma-separated CLASS:COUNTfFRINGE values. The fringe factor is optional." category="processing"/>
 </configuration>

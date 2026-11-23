@@ -1,0 +1,13 @@
+<configuration>
+    <test-output value="test"/>
+    <osm-file value="osm_bbox.osm.xml"/>
+    <begin value="0"/>
+    <end value="900"/>
+    <polygons value="true"/>
+    <public-transport value="true"/>
+    <pt-modes value="bus,tram,train,subway,light_rail,monorail,trolleybus,minibus,share_taxi,aerialway,ferry"/>
+    <left-hand value="false"/>
+    <decal value="false"/>
+    <car-only-network value="false"/>
+    <demand value="passenger:6f5,bicycle:2f2,pedestrian:4,ship:1f40"/>
+</configuration>
