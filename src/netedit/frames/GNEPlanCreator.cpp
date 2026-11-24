@@ -31,6 +31,7 @@
 #include <utils/gui/windows/GUIAppEnum.h>
 
 #include "GNEPlanCreator.h"
+#include "GNEAttributesEditor.h"
 
 // ===========================================================================
 // FOX callback mapping
@@ -52,11 +53,11 @@ FXIMPLEMENT(GNEPlanCreator,                GNEGroupBoxModule,     PathCreatorMap
 // ===========================================================================
 
 GNEPlanCreator::PlanPath::PlanPath(GNEPathManager* pathManager, const SUMOVehicleClass vClass, GNEEdge* fromEdge, GNEEdge* toEdge,
-                                    bool implicitWalk, double departPos) :
+                                    bool implicitWalk, double departPos, double arrivalPos, SUMOTime departure, double walkFactor) :
     myConflictVClass(false),
     myConflictDisconnected(false) {
-    if (implicitWalk && pathManager->getPathCalculator()->hasWalkingGraph()) {
-        const auto path = pathManager->getPathCalculator()->calculateWalkingPath(fromEdge, toEdge, departPos, -1);
+    if ((implicitWalk || departure >= 0) && pathManager->getPathCalculator()->hasWalkingGraph()) {
+        const auto path = pathManager->getPathCalculator()->calculateWalkingPath(fromEdge, toEdge, departPos, arrivalPos, departure, walkFactor);
         for (const auto& step : path) {
             if (step.lane != nullptr) {
                 mySubPath.push_back(step.lane->getParentEdge());
@@ -65,11 +66,13 @@ GNEPlanCreator::PlanPath::PlanPath(GNEPathManager* pathManager, const SUMOVehicl
                 myWalkingShape.push_back_noDoublePos(pos);
             }
         }
-        if (mySubPath.empty()) {
+        if (implicitWalk && mySubPath.empty()) {
             mySubPath = {fromEdge, toEdge};
             myConflictDisconnected = true;
         }
-        return;
+        if (!mySubPath.empty()) {
+            return;
+        }
     }
     // calculate subpath using given vClass
     mySubPath = pathManager->getPathCalculator()->calculateDijkstraPath(vClass, fromEdge, toEdge);
@@ -216,7 +219,15 @@ GNEPlanCreator::planCanBeCreated(const GNEDemandElement* planTemplate) const {
 
 
 void
-GNEPlanCreator::showPlanCreatorModule(const GNEPlanSelector* planSelector, const GNEDemandElement* previousPlan) {
+GNEPlanCreator::setTripPreviewEditors(const GNEAttributesEditor* plan, const GNEAttributesEditor* person) {
+    myTripAttributes = plan;
+    myPersonAttributes = person;
+}
+
+
+void
+GNEPlanCreator::showPlanCreatorModule(const GNEPlanSelector* planSelector, const GNEDemandElement* previousPlan,
+                                       const GNEDemandElement* person, const GNEDemandElement* personType) {
     // first abort creation
     abortPathCreation();
     // hide creation buttons
@@ -228,6 +239,9 @@ GNEPlanCreator::showPlanCreatorModule(const GNEPlanSelector* planSelector, const
     // get current plan template
     const auto& planTagProperty = planSelector->getCurrentPlanTagProperties();
     myImplicitWalk = planTagProperty->isPlanWalk() && planTagProperty->planFromEdge() && planTagProperty->planToEdge();
+    myImplicitTrip = planTagProperty->isPlanPersonTrip() && previousPlan == nullptr;
+    myPreviewPersonID = person == nullptr ? "" : person->getID();
+    myPreviewTypeID = personType == nullptr ? "" : personType->getID();
     // continue depending of plan selector template
     if (planTagProperty->planRoute()) {
         myPlanParents |= ROUTE;
@@ -389,8 +403,12 @@ GNEPlanCreator::getPath() const {
 
 
 void
-GNEPlanCreator::drawTemporalRoute(const GUIVisualizationSettings& s) const {
-    const auto& ACs = myFrameParent->getViewNet()->getNet()->getAttributeCarriers();
+GNEPlanCreator::drawTemporalRoute(const GUIVisualizationSettings& s) {
+    const auto* net = myFrameParent->getViewNet()->getNet();
+    if (myImplicitTrip && shown() && myScheduleRevision != net->getSavingStatus()->getScheduleRevision()) {
+        recalculatePath();
+    }
+    const auto& ACs = net->getAttributeCarriers();
     const double lineWidth = 0.35;
     const double lineWidthin = 0.25;
     // Add a draw matrix
@@ -600,8 +618,19 @@ GNEPlanCreator::clearPath() {
 
 
 void
+GNEPlanCreator::refreshPath() {
+    if (shown()) {
+        recalculatePath();
+        myFrameParent->getViewNet()->updateViewNet();
+    }
+}
+
+
+void
 GNEPlanCreator::recalculatePath() {
-    const auto& ACs = myFrameParent->getViewNet()->getNet()->getAttributeCarriers();
+    const auto* net = myFrameParent->getViewNet()->getNet();
+    myScheduleRevision = net->getSavingStatus()->getScheduleRevision();
+    const auto& ACs = net->getAttributeCarriers();
     // first clear path
     myPath.clear();
     // continue depending of elements
@@ -646,10 +675,59 @@ GNEPlanCreator::recalculatePath() {
         // continue depending of edges and junctions
         if (fromEdge && toEdge) {
             const bool implicitWalk = myImplicitWalk && !myPlanParameteres.fromEdge.empty() && !myPlanParameteres.toEdge.empty();
-            const double departPos = implicitWalk && myPreviousPlanElement != nullptr ?
-                                     myPreviousPlanElement->getAttributeDouble(GNE_ATTR_PLAN_GEOMETRY_ENDPOS) : 0;
+            double departPos = implicitWalk && myPreviousPlanElement != nullptr ?
+                               myPreviousPlanElement->getAttributeDouble(GNE_ATTR_PLAN_GEOMETRY_ENDPOS) : 0;
+            double arrivalPos = -1;
+            double walkFactor = 0.75;
+            SUMOTime departure = -1;
+            const auto previewPerson = myPreviewPersonID.empty() ? nullptr : ACs->retrieveDemandElement(SUMO_TAG_PERSON, myPreviewPersonID, false);
+            const auto typeID = previewPerson != nullptr && !previewPerson->getParentDemandElements().empty() ?
+                                previewPerson->getParentDemandElements().front()->getID() : myPreviewTypeID;
+            if (myImplicitTrip && myTripAttributes != nullptr && typeID == DEFAULT_PEDTYPE_ID &&
+                    !myPlanParameteres.fromEdge.empty() && !myPlanParameteres.toEdge.empty()) {
+                CommonXMLStructure::SumoBaseObject plan(nullptr);
+                const auto readList = [](const CommonXMLStructure::SumoBaseObject& attributes, SumoXMLAttr key) {
+                    return attributes.hasStringListAttribute(key) ? toString(attributes.getStringListAttribute(key)) :
+                           (attributes.hasStringAttribute(key) ? attributes.getStringAttribute(key) : std::string());
+                };
+                if (myTripAttributes->fillSumoBaseObject(&plan) == SUMO_ATTR_NOTHING && readList(plan, SUMO_ATTR_MODES) == "public" &&
+                        readList(plan, SUMO_ATTR_LINES).empty() && readList(plan, SUMO_ATTR_VTYPES).empty()) {
+                    if (previewPerson != nullptr) {
+                        const auto time = previewPerson->getAttribute(SUMO_ATTR_DEPART);
+                        const auto position = previewPerson->getAttribute(SUMO_ATTR_DEPARTPOS);
+                        if (previewPerson->getTagProperty()->getTag() == SUMO_TAG_PERSON && GNEAttributeCarrier::canParse<SUMOTime>(time) &&
+                                (position.empty() || position == "base" || GNEAttributeCarrier::canParse<double>(position))) {
+                            departure = string2time(time);
+                            departPos = previewPerson->getAttributeDouble(SUMO_ATTR_DEPARTPOS);
+                        }
+                    } else if (myPersonAttributes != nullptr) {
+                        CommonXMLStructure::SumoBaseObject person(nullptr);
+                        if (myPersonAttributes->fillSumoBaseObject(&person) == SUMO_ATTR_NOTHING) {
+                            const auto time = person.hasStringAttribute(SUMO_ATTR_DEPART) ? person.getStringAttribute(SUMO_ATTR_DEPART) : "0";
+                            departure = person.hasTimeAttribute(SUMO_ATTR_DEPART) ? person.getTimeAttribute(SUMO_ATTR_DEPART) :
+                                        (GNEAttributeCarrier::canParse<SUMOTime>(time) ? string2time(time) : -1);
+                            if (person.hasDoubleAttribute(SUMO_ATTR_DEPARTPOS)) {
+                                departPos = person.getDoubleAttribute(SUMO_ATTR_DEPARTPOS);
+                            } else if (person.hasStringAttribute(SUMO_ATTR_DEPARTPOS)) {
+                                const auto value = person.getStringAttribute(SUMO_ATTR_DEPARTPOS);
+                                if (GNEAttributeCarrier::canParse<double>(value)) {
+                                    departPos = GNEAttributeCarrier::parse<double>(value);
+                                } else if (!value.empty() && value != "base") {
+                                    departure = -1;
+                                }
+                            }
+                        }
+                    }
+                    if (plan.hasDoubleAttribute(SUMO_ATTR_ARRIVALPOS)) {
+                        arrivalPos = plan.getDoubleAttribute(SUMO_ATTR_ARRIVALPOS);
+                    }
+                    if (plan.hasDoubleAttribute(SUMO_ATTR_WALKFACTOR) && plan.getDoubleAttribute(SUMO_ATTR_WALKFACTOR) > 0) {
+                        walkFactor = plan.getDoubleAttribute(SUMO_ATTR_WALKFACTOR);
+                    }
+                }
+            }
             myPath.emplace_back(myPathManager, myVClass, fromEdge, toEdge, implicitWalk,
-                                departPos == -1 ? INVALID_DOUBLE : departPos);
+                                departPos == -1 ? INVALID_DOUBLE : departPos, arrivalPos, departure, walkFactor);
         } else if (fromEdge && !myPlanParameteres.toJunction.empty()) {
             myPath.push_back(PlanPath(myPathManager, myVClass, fromEdge, ACs->getJunctions().at(myPlanParameteres.toJunction)));
         } else if (!myPlanParameteres.fromJunction.empty() && toEdge) {

@@ -96,7 +96,8 @@ public:
 
         /// @brief Calculate an implicit walk between two road edges.
         std::vector<WalkingSegment> calculateWalkingPath(const GNEEdge* from, const GNEEdge* to,
-                                                       double departPos, double arrivalPos) const;
+                                                       double departPos, double arrivalPos, SUMOTime departure = -1,
+                                                       double walkFactor = 0.75) const;
 
         /// @brief check if exist a path between the two given consecutive edges for the given VClass
         bool consecutiveEdgesConnected(const SUMOVehicleClass vClass, const GNEEdge* from, const GNEEdge* to) const;
@@ -208,7 +209,10 @@ public:
 
     /// @brief Register oriented walking geometry for the saved plan.
     bool calculateWalkingPath(GNEPathElement* pathElement, const GNEEdge* from, const GNEEdge* to,
-                              double departPos, double arrivalPos);
+                              double departPos, double arrivalPos, SUMOTime departure = -1, double walkFactor = 0.75);
+
+    /// @brief Refresh saved scheduled geometry once per demand or additional revision.
+    void refreshScheduledPaths(const GNENet& net);
 
     /// @brief remove path
     void removePath(GNEPathElement* pathElement);
@@ -272,6 +276,9 @@ private:
 
     /// @brief empty segments (used in getPathElementSegments)
     const std::vector<GNESegment*> myEmptySegments;
+
+    bool myHasScheduledPaths = false;
+    long long myDisplayedScheduleRevision = -1;
 
     /// @brief Invalidated copy constructor.
     GNEPathManager(const GNEPathManager&) = delete;

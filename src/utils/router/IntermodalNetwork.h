@@ -668,7 +668,7 @@ public:
         return myHavePTSchedules;
     }
 
-    void addSchedule(const SUMOVehicleParameter& pars, const StopParVector* addStops = nullptr) {
+    void addSchedule(const SUMOVehicleParameter& pars, const StopParVector* addStops = nullptr, bool merge = true) {
         SUMOTime lastUntil = 0;
         StopParVector validStops;
         if (addStops != nullptr) {
@@ -712,9 +712,9 @@ public:
                 _IntermodalEdge* currStop = myStopConnections[s.busstop];
                 const Position stopPos = currStop->getEdge()->getStopPosition(s);
                 if (lastStop != nullptr) {
-                    _PTEdge* const newEdge = new _PTEdge(s.busstop, myNumericalID++, lastStop, currStop->getEdge(), pars.line, lastPos.distanceTo(stopPos));
+                    _PTEdge* const newEdge = new _PTEdge(s.busstop, myNumericalID++, lastStop, currStop->getEdge(), pars.line, lastPos.distanceTo(stopPos), lineEdges.size());
                     addEdge(newEdge);
-                    newEdge->addSchedule(pars.id, lastTime, pars.repetitionNumber, pars.repetitionOffset, s.until - lastTime);
+                    newEdge->addSchedule(pars.id, lastTime, pars.repetitionNumber, pars.repetitionOffset, s.until - lastTime, merge);
                     myHavePTSchedules = true;
                     lastStop->addSuccessor(newEdge);
                     newEdge->addSuccessor(currStop);
@@ -749,7 +749,7 @@ public:
                 WRITE_WARNINGF("Duplicate schedule for '%' at time=%.", pars.line, time2string(lastTime));
             }
             for (lineEdge = lineEdges.begin(), s = validStops.begin() + 1; lineEdge != lineEdges.end(); ++lineEdge, ++s) {
-                (*lineEdge)->addSchedule(pars.id, lastTime, pars.repetitionNumber, pars.repetitionOffset, s->until - lastTime);
+                (*lineEdge)->addSchedule(pars.id, lastTime, pars.repetitionNumber, pars.repetitionOffset, s->until - lastTime, merge);
                 myHavePTSchedules = true;
                 lastTime = s->until;
             }

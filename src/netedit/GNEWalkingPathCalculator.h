@@ -19,9 +19,11 @@
 #include <string>
 #include <vector>
 #include <utils/geom/PositionVector.h>
+#include <utils/common/SUMOTime.h>
 
 class NBNetBuilder;
 class OptionsCont;
+class GNENet;
 
 /// @brief Computes oriented walking geometry using an editable network snapshot.
 class GNEWalkingPathCalculator {
@@ -39,7 +41,13 @@ public:
     std::vector<Segment> compute(const std::string& fromID, const std::string& toID,
                                  double departPos, double arrivalPos) const;
 
+    /// @brief Query public transport between road edges using the current editor timetable.
+    std::vector<Segment> computeScheduled(const GNENet& editor, const std::string& fromID, const std::string& toID,
+                                         double departPos, double arrivalPos, SUMOTime departure, double walkFactor) const;
+
 private:
     class Network;
     std::unique_ptr<Network> myNetwork;
+    mutable std::unique_ptr<Network> myScheduleNetwork;
+    mutable long long myScheduleRevision = -1;
 };

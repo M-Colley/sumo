@@ -348,7 +348,7 @@ GNEPathManager::PathCalculator::hasWalkingGraph() const {
 
 std::vector<GNEPathManager::WalkingSegment>
 GNEPathManager::PathCalculator::calculateWalkingPath(const GNEEdge* from, const GNEEdge* to,
-                                                     double departPos, double arrivalPos) const {
+                                                     double departPos, double arrivalPos, SUMOTime departure, double walkFactor) const {
     if (!hasWalkingGraph()) {
         return {};
     }
@@ -358,7 +358,9 @@ GNEPathManager::PathCalculator::calculateWalkingPath(const GNEEdge* from, const 
                 MIN2(fromLength, MAX2(0., departPos < 0 ? fromLength + departPos : departPos));
     arrivalPos = arrivalPos == -1 ? toLength / 2 :
                  MIN2(toLength, MAX2(0., arrivalPos < 0 ? toLength + arrivalPos : arrivalPos));
-    auto path = myWalkingPathCalculator->compute(from->getID(), to->getID(), departPos, arrivalPos);
+    auto path = departure == -1 ?
+        myWalkingPathCalculator->compute(from->getID(), to->getID(), departPos, arrivalPos) :
+        myWalkingPathCalculator->computeScheduled(*myNet, from->getID(), to->getID(), departPos, arrivalPos, departure, walkFactor);
     std::vector<WalkingSegment> result;
     PositionVector linkShape;
     const auto carriers = myNet->getAttributeCarriers();
@@ -370,6 +372,13 @@ GNEPathManager::PathCalculator::calculateWalkingPath(const GNEEdge* from, const 
         if (lane == nullptr) {
             for (const auto& pos : step.shape) {
                 linkShape.push_back_noDoublePos(pos);
+            }
+            continue;
+        }
+        if (!result.empty() && linkShape.empty() && result.back().lane == lane &&
+                result.back().shape.back().distanceTo2D(step.shape.front()) < POSITION_EPS) {
+            for (const auto& position : step.shape) {
+                result.back().shape.push_back_noDoublePos(position);
             }
             continue;
         }
@@ -691,9 +700,13 @@ GNEPathManager::calculateConsecutivePathLanes(GNEPathElement* pathElement, const
 
 bool
 GNEPathManager::calculateWalkingPath(GNEPathElement* pathElement, const GNEEdge* from, const GNEEdge* to,
-                                     double departPos, double arrivalPos) {
-    auto path = myPathCalculator->calculateWalkingPath(from, to, departPos, arrivalPos);
+                                     double departPos, double arrivalPos, SUMOTime departure, double walkFactor) {
+    myHasScheduledPaths |= departure != -1;
+    auto path = myPathCalculator->calculateWalkingPath(from, to, departPos, arrivalPos, departure, walkFactor);
     if (path.empty()) {
+        if (departure != -1) {
+            return false;
+        }
         buildPath(pathElement, SVC_PEDESTRIAN, {}, from->getLaneByAllowedVClass(SVC_PEDESTRIAN), nullptr,
                   to->getLaneByAllowedVClass(SVC_PEDESTRIAN), nullptr);
         return false;
@@ -709,6 +722,30 @@ GNEPathManager::calculateWalkingPath(GNEPathElement* pathElement, const GNEEdge*
     markLabelSegment(segments);
     myPaths[pathElement] = std::move(segments);
     return true;
+}
+
+
+void
+GNEPathManager::refreshScheduledPaths(const GNENet& net) {
+    if (!myHasScheduledPaths || !myPathCalculator->isPathCalculatorUpdated()) {
+        return;
+    }
+    const auto revision = net.getSavingStatus()->getTripDisplayRevision();
+    if (revision == myDisplayedScheduleRevision) {
+        return;
+    }
+    myDisplayedScheduleRevision = revision;
+    for (const auto& byTag : net.getAttributeCarriers()->getDemandElements()) {
+        if (!byTag.second.empty() && byTag.second.begin()->second->getTagProperty()->isPlanPersonTrip()) {
+            for (const auto& item : byTag.second) {
+                const auto& path = getPathElementSegments(item.second);
+                if (item.second->getAttribute(SUMO_ATTR_MODES) == "public" ||
+                        (!path.empty() && !path.front()->getWalkingShape().empty())) {
+                    item.second->computePathElement();
+                }
+            }
+        }
+    }
 }
 
 

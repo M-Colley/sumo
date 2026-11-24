@@ -114,9 +114,9 @@ GNEChange_Attribute::undo() {
         if (myAC->getTagProperty()->isNetworkElement()) {
             myAC->getNet()->requireRecompute();
         } else if (myAC->getTagProperty()->isAdditionalElement()) {
-            myAC->getNet()->getSavingStatus()->requireSaveAdditionals();
+            myAC->getNet()->getSavingStatus()->requireSaveAdditionals(myAC);
         } else if (myAC->getTagProperty()->isDemandElement()) {
-            myAC->getNet()->getSavingStatus()->requireSaveDemandElements();
+            myAC->getNet()->getSavingStatus()->requireSaveDemandElements(myAC);
         } else if (myAC->getTagProperty()->isDataElement()) {
             myAC->getNet()->getSavingStatus()->requireSaveDataElements();
         } else if (myAC->getTagProperty()->isMeanData()) {
@@ -146,9 +146,9 @@ GNEChange_Attribute::redo() {
         if (myAC->getTagProperty()->isNetworkElement()) {
             myAC->getNet()->requireRecompute();
         } else if (myAC->getTagProperty()->isAdditionalElement()) {
-            myAC->getNet()->getSavingStatus()->requireSaveAdditionals();
+            myAC->getNet()->getSavingStatus()->requireSaveAdditionals(myAC);
         } else if (myAC->getTagProperty()->isDemandElement()) {
-            myAC->getNet()->getSavingStatus()->requireSaveDemandElements();
+            myAC->getNet()->getSavingStatus()->requireSaveDemandElements(myAC);
         } else if (myAC->getTagProperty()->isDataElement()) {
             myAC->getNet()->getSavingStatus()->requireSaveDataElements();
         } else if (myAC->getTagProperty()->isMeanData()) {

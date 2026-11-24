@@ -78,6 +78,8 @@ public:
     GNEPlanSelector* getPlanSelector() const;
 
 protected:
+    void attributeUpdated(SumoXMLAttr attribute) override;
+
     /// @brief Tag selected in GNETagSelector
     void tagSelected();
 

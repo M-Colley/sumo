@@ -1352,6 +1352,9 @@ GNEViewNet::getDrawingToggle() const {
 
 int
 GNEViewNet::doPaintGL(int mode, const Boundary& drawingBoundary) {
+    if (mode == GL_RENDER && myEditModes.isCurrentSupermodeDemand()) {
+        myNet->getDemandPathManager()->refreshScheduledPaths(*myNet);
+    }
     // set lefthand and laneIcons
     myVisualizationSettings->lefthand = OptionsCont::getOptions().getBool("lefthand");
     myVisualizationSettings->disableLaneIcons = OptionsCont::getOptions().getBool("disable-laneIcons");

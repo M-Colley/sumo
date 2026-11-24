@@ -1026,7 +1026,7 @@ struct GNENetHelper {
         /// @{
 
         /// @brief inform that additionals has to be saved
-        void requireSaveAdditionals();
+        void requireSaveAdditionals(const GNEAttributeCarrier* element = nullptr);
 
         /// @brief mark additionals as saved
         void additionalsSaved();
@@ -1040,7 +1040,17 @@ struct GNENetHelper {
         /// @{
 
         /// @brief inform that demand elements has to be saved
-        void requireSaveDemandElements();
+        void requireSaveDemandElements(const GNEAttributeCarrier* element = nullptr);
+
+        /// @brief revision of the stops, access paths and service timetable
+        long long getScheduleRevision() const {
+            return myScheduleRevision;
+        }
+
+        /// @brief revision of the displayed trips and their timetable
+        long long getTripDisplayRevision() const {
+            return myTripDisplayRevision;
+        }
 
         /// @brief mark demand elements as saved
         void demandElementsSaved();
@@ -1122,6 +1132,9 @@ struct GNENetHelper {
 
         /// @brief flag for demand elements saved
         bool myDemandElementSaved = true;
+
+        long long myScheduleRevision = 0;
+        long long myTripDisplayRevision = 0;
 
         /// @brief flag for data elements saved
         bool myDataElementSaved = true;

@@ -204,6 +204,24 @@ GNEDemandElementPlan::computePlanPathElement() {
     auto vClass = myPlanElement->getVClass();
     // get path manager
     auto pathManager = myPlanElement->getNet()->getDemandPathManager();
+    if (tagProperty->isPlanPersonTrip() && tagProperty->planFromEdge() && tagProperty->planToEdge() &&
+            myPlanElement->getAttribute(SUMO_ATTR_MODES) == "public" &&
+            myPlanElement->getAttribute(SUMO_ATTR_LINES).empty() && myPlanElement->getAttribute(SUMO_ATTR_VTYPES).empty()) {
+        const auto person = myPlanElement->getParentDemandElements().front();
+        const auto depart = person->getAttribute(SUMO_ATTR_DEPART);
+        const auto departPos = person->getAttribute(SUMO_ATTR_DEPARTPOS);
+        if (person->getTagProperty()->getTag() == SUMO_TAG_PERSON && person->getTypeParent()->getID() == DEFAULT_PEDTYPE_ID &&
+                person->getPreviousChildDemandElement(myPlanElement) == nullptr && GNEAttributeCarrier::canParse<SUMOTime>(depart) &&
+                (departPos.empty() || departPos == "base" || GNEAttributeCarrier::canParse<double>(departPos))) {
+            const double factor = myPlanElement->getAttributeDouble(SUMO_ATTR_WALKFACTOR);
+            if (pathManager->calculateWalkingPath(myPlanElement, myPlanElement->getParentEdges().front(),
+                    myPlanElement->getParentEdges().back(), getPlanAttributeDouble(GNE_ATTR_PLAN_GEOMETRY_STARTPOS),
+                    getPlanAttributeDouble(GNE_ATTR_PLAN_GEOMETRY_ENDPOS), string2time(depart), factor > 0 ? factor : 0.75)) {
+                updatePlanGeometry();
+                return;
+            }
+        }
+    }
     // continue depending of parents
     if (tagProperty->planRoute()) {
         // calculate consecutive path using route edges
@@ -594,6 +612,12 @@ GNEDemandElementPlan::getPlanAttributePosition(SumoXMLAttr key) const {
                     return myPlanElement->getParentTAZs().front()->getAttributePosition(SUMO_ATTR_CENTER);
                 }
             } else if (tagProperty->planConsecutiveEdges() || tagProperty->planRoute() || tagProperty->planFromEdge()) {
+                if (tagProperty->isPlanPersonTrip()) {
+                    const auto& path = myPlanElement->getNet()->getDemandPathManager()->getPathElementSegments(myPlanElement);
+                    if (!path.empty() && !path.front()->getWalkingShape().empty()) {
+                        return path.front()->getWalkingShape().front();
+                    }
+                }
                 // get first path lane
                 const auto firstLane = myPlanElement->getFirstPathLane();
                 // check if first lane exists
@@ -643,6 +667,12 @@ GNEDemandElementPlan::getPlanAttributePosition(SumoXMLAttr key) const {
                     return myPlanElement->getParentTAZs().back()->getAttributePosition(SUMO_ATTR_CENTER);
                 }
             } else if (tagProperty->planConsecutiveEdges() || tagProperty->planRoute() || tagProperty->planFromEdge()) {
+                if (tagProperty->isPlanPersonTrip()) {
+                    const auto& path = myPlanElement->getNet()->getDemandPathManager()->getPathElementSegments(myPlanElement);
+                    if (!path.empty() && !path.back()->getWalkingShape().empty()) {
+                        return path.back()->getWalkingShape().back();
+                    }
+                }
                 // get next plan
                 const auto nextPlan = planParent->getNextChildDemandElement(myPlanElement);
                 // if next plan exist, then use their first lane (needed to maintain connectivity with rides)

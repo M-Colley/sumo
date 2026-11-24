@@ -20,6 +20,8 @@
 #pragma once
 #include <config.h>
 
+#include <utils/common/SUMOTime.h>
+
 #include "GNEPlanSelector.h"
 
 // ===========================================================================
@@ -27,6 +29,7 @@
 // ===========================================================================
 
 class GNEFrame;
+class GNEAttributesEditor;
 class GNEPathManager;
 
 // ===========================================================================
@@ -44,7 +47,8 @@ public:
     public:
         /// @brief constructor for from-to edges
         PlanPath(GNEPathManager* pathManager, const SUMOVehicleClass vClass, GNEEdge* fromEdge, GNEEdge* toEdge,
-                 bool implicitWalk = false, double departPos = 0);
+                 bool implicitWalk = false, double departPos = 0, double arrivalPos = -1,
+                 SUMOTime departure = -1, double walkFactor = 0.75);
 
         /// @brief constructor for from edge and to junction
         PlanPath(GNEPathManager* pathManager, const SUMOVehicleClass vClass, GNEEdge* fromEdge, GNEJunction* toJunction);
@@ -101,7 +105,14 @@ public:
     bool planCanBeCreated(const GNEDemandElement* planTemplate) const;
 
     /// @brief show plan creator for the given tag property
-    void showPlanCreatorModule(const GNEPlanSelector* planSelector, const GNEDemandElement* previousPlan);
+    void showPlanCreatorModule(const GNEPlanSelector* planSelector, const GNEDemandElement* previousPlan,
+                               const GNEDemandElement* person = nullptr, const GNEDemandElement* personType = nullptr);
+
+    /// @brief supply the person and plan editors for timetable-aware previews
+    void setTripPreviewEditors(const GNEAttributesEditor* plan, const GNEAttributesEditor* person = nullptr);
+
+    /// @brief update the active creator after an attribute edit
+    void refreshPath();
 
     /// @brief show GNEPlanCreator
     void hidePathCreatorModule();
@@ -131,7 +142,7 @@ public:
     const std::vector<PlanPath>& getPath() const;
 
     /// @brief draw temporal route
-    void drawTemporalRoute(const GUIVisualizationSettings& s) const;
+    void drawTemporalRoute(const GUIVisualizationSettings& s);
 
     /// @brief abort path creation
     void abortPathCreation();
@@ -193,6 +204,13 @@ protected:
     SUMOVehicleClass myVClass;
 
     bool myImplicitWalk = false;
+
+    bool myImplicitTrip = false;
+    long long myScheduleRevision = -1;
+    const GNEAttributesEditor* myTripAttributes = nullptr;
+    const GNEAttributesEditor* myPersonAttributes = nullptr;
+    std::string myPreviewPersonID;
+    std::string myPreviewTypeID;
 
     /// @brief allowed plan parents
     int myPlanParents;

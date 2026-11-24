@@ -58,6 +58,7 @@ GNEPersonFrame::GNEPersonFrame(GNEViewParent* viewParent, GNEViewNet* viewNet) :
 
     // create GNEPlanCreator Module
     myPlanCreator = new GNEPlanCreator(this, viewNet->getNet()->getDemandPathManager());
+    myPlanCreator->setTripPreviewEditors(myPersonPlanAttributesEditor, myPersonAttributesEditor);
 
     // create plan creator legend
     myPlanCreatorLegend = new GNEPlanCreatorLegend(this);
@@ -181,7 +182,9 @@ GNEPersonFrame::tagSelected() {
                 // show person plan attributes
                 myPersonPlanAttributesEditor->showAttributesEditor(myPlanSelector->getCurrentPlanTemplate(), false);
                 // show edge path creator module
-                myPlanCreator->showPlanCreatorModule(myPlanSelector, nullptr);
+                const auto type = myPersonTagSelector->getCurrentTemplateAC()->getTagProperty()->getTag() == SUMO_TAG_PERSON ?
+                                  myTypeSelector->getCurrentDemandElement() : nullptr;
+                myPlanCreator->showPlanCreatorModule(myPlanSelector, nullptr, nullptr, type);
                 // show path legend
                 myPlanCreatorLegend->showPlanCreatorLegend();
             } else {
@@ -222,7 +225,9 @@ GNEPersonFrame::demandElementSelected() {
             // show person plan attributes
             myPersonPlanAttributesEditor->showAttributesEditor(myPlanSelector->getCurrentPlanTemplate(), false);
             // show edge path creator module
-            myPlanCreator->showPlanCreatorModule(myPlanSelector, nullptr);
+            const auto type = myPersonTagSelector->getCurrentTemplateAC()->getTagProperty()->getTag() == SUMO_TAG_PERSON ?
+                              myTypeSelector->getCurrentDemandElement() : nullptr;
+            myPlanCreator->showPlanCreatorModule(myPlanSelector, nullptr, nullptr, type);
             // show legend
             myPlanCreatorLegend->showPlanCreatorLegend();
         } else {
@@ -236,6 +241,14 @@ GNEPersonFrame::demandElementSelected() {
         myPersonAttributesEditor->hideAttributesEditor();
         myPersonPlanAttributesEditor->hideAttributesEditor();
         myPlanCreator->hidePathCreatorModule();
+    }
+}
+
+
+void
+GNEPersonFrame::attributeUpdated(SumoXMLAttr /*attribute*/) {
+    if (myPlanCreator != nullptr) {
+        myPlanCreator->refreshPath();
     }
 }
 

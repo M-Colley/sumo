@@ -45,8 +45,9 @@ private:
     };
 
 public:
-    PublicTransportEdge(const std::string id, int numericalID, const IntermodalEdge<E, L, N, V>* entryStop, const E* endEdge, const std::string& line, const double length) :
-        IntermodalEdge<E, L, N, V>(line + ":" + (id != "" ? id : endEdge->getID()), numericalID, endEdge, line, length), myEntryStop(entryStop) { }
+    PublicTransportEdge(const std::string id, int numericalID, const IntermodalEdge<E, L, N, V>* entryStop, const E* endEdge, const std::string& line, const double length, size_t stopIndex) :
+        IntermodalEdge<E, L, N, V>(line + ":" + (id != "" ? id : endEdge->getID()), numericalID, endEdge, line, length),
+        myEntryStop(entryStop), myStopIndex(stopIndex) { }
 
     bool includeInRoute(bool /* allEdges */) const {
         return true;
@@ -60,11 +61,20 @@ public:
         return myEntryStop;
     }
 
+    size_t getStopIndex() const {
+        return myStopIndex;
+    }
+
     bool hasSchedule(const SUMOTime begin) const {
         return mySchedules.find(begin) != mySchedules.end();
     }
 
-    void addSchedule(const std::string id, const SUMOTime begin, const long long int repetitionNumber, const SUMOTime period, const SUMOTime travelTime) {
+    void addSchedule(const std::string id, const SUMOTime begin, const long long int repetitionNumber, const SUMOTime period, const SUMOTime travelTime,
+                     bool merge = true) {
+        if (!merge) {
+            mySchedules.emplace(begin, Schedule(id, begin, MAX2(repetitionNumber, 1ll), MAX2<SUMOTime>(period, 1), travelTime));
+            return;
+        }
         // try to merge with existing vehicle or flow
         bool found = false;
         for (auto& it : mySchedules) {
@@ -120,7 +130,12 @@ public:
         }
     }
 
-    double getIntended(const double time, std::string& intended) const {
+    double getIntended(const double time, std::string& intended) const override {
+        return getScheduledService(time, intended, nullptr);
+    }
+
+    /// @brief Resolve the original vehicle or flow ID when schedules are registered without merging.
+    double getScheduledService(double time, std::string& intended, std::string* service) const {
         /// @note: duplicates some code of getTravelTime()
         SUMOTime minArrival = SUMOTime_MAX;
         double bestDepartTime = std::numeric_limits<double>::max();
@@ -140,6 +155,9 @@ public:
                 if (nextDepart + s.travelTime < minArrival) {
                     minArrival = nextDepart + s.travelTime;
                     bestDepartTime = STEPS2TIME(nextDepart);
+                    if (service != nullptr) {
+                        *service = s.ids.front();
+                    }
                     // see naming scheme inMSInsertionControl::determineCandidates()
                     if (s.ids.size() == 1 || running >= (int)s.ids.size()) {
                         intended = s.repetitionNumber == 1 ? s.ids[0] : s.ids[0] + "." + toString(running);
@@ -155,5 +173,6 @@ public:
 private:
     std::multimap<SUMOTime, Schedule> mySchedules;
     const IntermodalEdge<E, L, N, V>* const myEntryStop;
+    const size_t myStopIndex;
 
 };

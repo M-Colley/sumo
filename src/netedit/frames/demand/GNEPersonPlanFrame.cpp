@@ -49,6 +49,7 @@ GNEPersonPlanFrame::GNEPersonPlanFrame(GNEViewParent* viewParent, GNEViewNet* vi
 
     // create plan creator Module
     myPlanCreator = new GNEPlanCreator(this, viewNet->getNet()->getDemandPathManager());
+    myPlanCreator->setTripPreviewEditors(myPersonPlanAttributesEditor);
 
     // Create GNEElementTree module
     myPersonHierarchy = new GNEElementTree(this);
@@ -188,7 +189,7 @@ GNEPersonPlanFrame::tagSelected() {
         // set path creator mode depending if previousEdge exist
         if (myPersonSelector) {
             // show path creator mode
-            myPlanCreator->showPlanCreatorModule(myPlanSelector, myPersonSelector->getPreviousPlanElement());
+            myPlanCreator->showPlanCreatorModule(myPlanSelector, myPersonSelector->getPreviousPlanElement(), myPersonSelector->getCurrentDemandElement());
             // show legend
             myPlanCreatorLegend->showPlanCreatorLegend();
             // show person hierarchy
@@ -232,6 +233,14 @@ GNEPersonPlanFrame::demandElementSelected() {
         myPlanCreator->hidePathCreatorModule();
         myPersonHierarchy->hideHierarchicalElementTree();
         myPlanCreatorLegend->hidePlanCreatorLegend();
+    }
+}
+
+
+void
+GNEPersonPlanFrame::attributeUpdated(SumoXMLAttr /*attribute*/) {
+    if (myPlanCreator != nullptr) {
+        myPlanCreator->refreshPath();
     }
 }
 

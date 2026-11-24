@@ -80,7 +80,7 @@ GNEChange_Additional::undo() {
         myAdditional->getNet()->getAttributeCarriers()->insertAdditional(myAdditional);
     }
     // require always save additionals
-    myAdditional->getNet()->getSavingStatus()->requireSaveAdditionals();
+    myAdditional->getNet()->getSavingStatus()->requireSaveAdditionals(myAdditional);
 }
 
 
@@ -106,7 +106,7 @@ GNEChange_Additional::redo() {
         removeElementFromParentsAndChildren(myAdditional);
     }
     // require always save additionals
-    myAdditional->getNet()->getSavingStatus()->requireSaveAdditionals();
+    myAdditional->getNet()->getSavingStatus()->requireSaveAdditionals(myAdditional);
 }
 
 

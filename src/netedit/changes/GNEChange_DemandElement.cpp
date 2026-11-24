@@ -99,7 +99,7 @@ GNEChange_DemandElement::undo() {
         firstRouteEdge->updateContainerStackLabels();
     }
     // require always save elements
-    myDemandElement->getNet()->getSavingStatus()->requireSaveDemandElements();
+    myDemandElement->getNet()->getSavingStatus()->requireSaveDemandElements(myDemandElement);
 }
 
 
@@ -143,7 +143,7 @@ GNEChange_DemandElement::redo() {
         firstRouteEdge->updateContainerStackLabels();
     }
     // require always save elements
-    myDemandElement->getNet()->getSavingStatus()->requireSaveDemandElements();
+    myDemandElement->getNet()->getSavingStatus()->requireSaveDemandElements(myDemandElement);
 }
 
 

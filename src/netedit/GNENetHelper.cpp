@@ -3444,7 +3444,12 @@ GNENetHelper::SavingStatus::isEdgeTypeSaved() const {
 
 
 void
-GNENetHelper::SavingStatus::requireSaveAdditionals() {
+GNENetHelper::SavingStatus::requireSaveAdditionals(const GNEAttributeCarrier* element) {
+    const auto tag = element == nullptr ? SUMO_TAG_NOTHING : element->getTagProperty()->getTag();
+    if (element == nullptr || tag == SUMO_TAG_BUS_STOP || tag == SUMO_TAG_TRAIN_STOP || tag == SUMO_TAG_ACCESS) {
+        ++myScheduleRevision;
+        ++myTripDisplayRevision;
+    }
     myAdditionalSaved = false;
     // implies require save netedit config and sumo config
     myNeteditConfigSaved = false;
@@ -3465,7 +3470,14 @@ GNENetHelper::SavingStatus::isAdditionalsSaved() const {
 
 
 void
-GNENetHelper::SavingStatus::requireSaveDemandElements() {
+GNENetHelper::SavingStatus::requireSaveDemandElements(const GNEAttributeCarrier* element) {
+    const auto tag = element == nullptr ? nullptr : element->getTagProperty();
+    if (tag == nullptr || tag->isVehicle() || tag->isVehicleStop() || tag->isRoute() || tag->isDistribution() || tag->isType()) {
+        ++myScheduleRevision;
+        ++myTripDisplayRevision;
+    } else if (tag->isPerson() || tag->isPlanPerson()) {
+        ++myTripDisplayRevision;
+    }
     myDemandElementSaved = false;
     // implies require save netedit config and sumo config
     myNeteditConfigSaved = false;
