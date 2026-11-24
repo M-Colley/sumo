@@ -710,7 +710,7 @@ public:
             SUMOTime lastTime = 0;
             for (const SUMOVehicleParameter::Stop& s : validStops) {
                 _IntermodalEdge* currStop = myStopConnections[s.busstop];
-                Position stopPos = E::getStopPosition(s);
+                const Position stopPos = currStop->getEdge()->getStopPosition(s);
                 if (lastStop != nullptr) {
                     _PTEdge* const newEdge = new _PTEdge(s.busstop, myNumericalID++, lastStop, currStop->getEdge(), pars.line, lastPos.distanceTo(stopPos));
                     addEdge(newEdge);

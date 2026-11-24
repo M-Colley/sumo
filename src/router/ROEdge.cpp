@@ -383,10 +383,9 @@ ROEdge::getAllEdges() {
 
 
 const Position
-ROEdge::getStopPosition(const SUMOVehicleParameter::Stop& stop) {
+ROEdge::getStopPosition(const SUMOVehicleParameter::Stop& stop) const {
     const double middle = (stop.endPos + stop.startPos) / 2.;
-    const ROEdge* const edge = RONet::getInstance()->getEdge(SUMOXMLDefinitions::getEdgeIDFromLane(stop.lane));
-    return (edge->getFromJunction()->getPosition() + edge->getToJunction()->getPosition()) * (middle / edge->getLength());
+    return (myFromJunction->getPosition() + myToJunction->getPosition()) * (middle / getLength());
 }
 
 
