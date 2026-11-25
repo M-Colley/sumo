@@ -573,6 +573,12 @@ protected:
         return (SUMOTime)((double)tau * vehicleTau + lengthWithGap * myTau_length);
     }
 
+    /// @brief Schedule the excess joint delay on this segment and track the credited movement.
+    SUMOTime distributeTLSDelay(MEVehicle& vehicle, int queueIndex, SUMOTime linkPenalty) const;
+
+    /// @brief Maximum extra travel time before this segment may constrain free-flow capacity.
+    SUMOTime getTLSDelayCapacity(const MEVehicle& vehicle, int queueIndex = -1) const;
+
     SUMOTime getTauJJ(double nextQueueSize, double nextQueueCapacity, double nextJamThreshold) const;
 
     /// @brief compute current headway depending on traffic state

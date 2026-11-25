@@ -96,6 +96,14 @@ public:
      */
     MESegment* getSegmentForEdge(const MSEdge& e, double pos = 0);
 
+    SUMOTime getMaxTLSDelay() const {
+        return myMaxTLSDelay;
+    }
+
+    void recordTLSDelay(SUMOTime delay) {
+        myMaxTLSDelay = MAX2(myMaxTLSDelay, delay);
+    }
+
     /** @brief change to the next segment
      * this handles combinations of the following cases:
      * (ending / continuing route) and (leaving segment / finishing teleport)
@@ -182,6 +190,8 @@ private:
 
     /// @brief mapping from internal edge ids to their initial segments
     std::vector<MESegment*> myEdges2FirstSegments;
+
+    SUMOTime myMaxTLSDelay = 0;
 
     /// @brief the interval at which to recheck at full segments (<=0 means asap)
     const SUMOTime myFullRecheckInterval;

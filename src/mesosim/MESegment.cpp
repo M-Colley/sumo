@@ -797,7 +797,15 @@ MESegment::receive(MEVehicle* veh, const int qIdx, SUMOTime time, const bool isD
     std::vector<MEVehicle*>& cars = q.getModifiableVehicles();
     MEVehicle* newLeader = nullptr; // first vehicle in the current queue
     const SUMOTime stopTime = veh->checkStop(time);
-    SUMOTime tleave = MAX2(stopTime + TIME2STEPS(myLength / uspeed) + getLinkPenalty(veh), q.getBlockTime());
+    veh->getTLSDelay().activeShare = 0;
+    SUMOTime tleave = 0;
+    if (!veh->isParking()) {
+        const SUMOTime travelTime = TIME2STEPS(myLength / uspeed);
+        const SUMOTime linkPenalty = getLinkPenalty(veh);
+        const SUMOTime penalty = MSGlobals::gMesoNet->getMaxTLSDelay() > 0 && myEdge.isNormal()
+                                 ? distributeTLSDelay(*veh, qIdx, linkPenalty) : linkPenalty;
+        tleave = MAX2(stopTime + travelTime + penalty, q.getBlockTime());
+    }
     if (veh->isStopped()) {
         myEdge.addWaiting(veh);
     }
@@ -907,7 +915,11 @@ MESegment::newArrival(const MEVehicle* const v, double newSpeed, SUMOTime curren
     // since speed is only an upper bound, pos may be too optimistic
     const double pos = MIN2(myLength, STEPS2TIME(currentTime - v->getLastEntryTime()) * v->getSpeed());
     // traveltime may not be 0
-    double tt = (myLength - pos) / MAX2(newSpeed, MESO_MIN_SPEED);
+    const double remaining = myLength - pos;
+    double tt = remaining / MAX2(newSpeed, MESO_MIN_SPEED);
+    if (v->getTLSDelay().activeShare > 0 && myLength > 0) {
+        tt += STEPS2TIME(v->getTLSDelay().activeShare) * (remaining / myLength);
+    }
     return currentTime + MAX2(TIME2STEPS(tt), SUMOTime(1));
 }
 
@@ -1028,6 +1040,103 @@ MESegment::hasBlockedLeader() const {
 double
 MESegment::getFlow() const {
     return 3600 * getCarNumber() * getMeanSpeed() / myLength;
+}
+
+
+SUMOTime
+MESegment::getTLSDelayCapacity(const MEVehicle& vehicle, int queueIndex) const {
+    const double length = vehicle.getVehicleType().getLengthWithGap();
+    const int storage = MAX2(1, (int)(myQueueCapacity / length));
+    const SUMOTime headway = tauWithVehLength(myTau_ff, length, vehicle.getVehicleType().getCarFollowModel().getHeadwayTime());
+    if (queueIndex >= 0) {
+        const double speed = MAX2(getVehicleMaxSpeed(vehicle, queueIndex), MESO_MIN_SPEED);
+        return MAX2(SUMOTime(0), storage * headway - TIME2STEPS(myLength / speed));
+    }
+    SUMOTime capacity = SUMOTime_MAX;
+    for (int queue = 0; queue < (int)myQueues.size(); ++queue) {
+        if (myQueues[queue].allows(vehicle.getVClass())) {
+            capacity = MIN2(capacity, getTLSDelayCapacity(vehicle, queue));
+        }
+    }
+    return capacity == SUMOTime_MAX ? 0 : capacity;
+}
+
+
+SUMOTime
+MESegment::distributeTLSDelay(MEVehicle& vehicle, int queueIndex, SUMOTime linkPenalty) const {
+    MEVehicle::TLSDelay& delay = vehicle.getTLSDelay();
+    if (myTLSPenalty) {
+        const SUMOTime credited = delay.from == myEdge.getNumericalID() ? delay.amount : 0;
+        delay = MEVehicle::TLSDelay();
+        const SUMOTime residual = MAX2(SUMOTime(0), linkPenalty - credited);
+        if (credited > 0) {
+            delay.activeShare = residual;
+        }
+        return residual;
+    }
+    SUMOTime downstreamCapacity = 0;
+    const MESegment* previous = this;
+    int routeOffset = 0;
+    const MESegment* segment = myNextSegment;
+    while (true) {
+        if (segment == nullptr) {
+            const MSEdge* next = vehicle.succEdge(++routeOffset);
+            if (next == nullptr || !next->isNormal()) {
+                delay = MEVehicle::TLSDelay();
+                return linkPenalty;
+            }
+            // A shared upstream queue would delay bypass traffic behind this vehicle.
+            const auto& successors = previous->myEdge.getSuccessors();
+            if (std::any_of(successors.begin(), successors.end(), [next](const MSEdge* successor) {
+                return !successor->isTazConnector() && successor != next;
+            })) {
+                delay = MEVehicle::TLSDelay();
+                return linkPenalty;
+            }
+            segment = MSGlobals::gMesoNet->getSegmentForEdge(*next);
+            if (segment == nullptr) {
+                delay = MEVehicle::TLSDelay();
+                return linkPenalty;
+            }
+        }
+        if (segment->myTLSPenalty) {
+            break;
+        }
+        downstreamCapacity += segment->getTLSDelayCapacity(vehicle);
+        // Farther signals cannot add delay that would require this segment.
+        if (downstreamCapacity >= MSGlobals::gMesoNet->getMaxTLSDelay()) {
+            return linkPenalty;
+        }
+        previous = segment;
+        segment = segment->myNextSegment;
+    }
+    if (vehicle.succEdge(routeOffset + 1) == nullptr) {
+        delay = MEVehicle::TLSDelay();
+        return linkPenalty;
+    }
+    if (segment->myQueueCapacity >= 2 * vehicle.getVehicleType().getLengthWithGap()) {
+        delay = MEVehicle::TLSDelay();
+        return linkPenalty;
+    }
+    const MSEdge& from = segment->myEdge;
+    // Every turn must cover the advance if the route changes before reaching the signal.
+    SUMOTime estimate = SUMOTime_MAX;
+    for (const MSLane* lane : from.getLanes()) {
+        for (const MSLink* link : lane->getLinkCont()) {
+            estimate = MIN2(estimate, link->isTLSControlled() ? link->getMesoTLSPenalty() : 0);
+        }
+    }
+    if (delay.from != from.getNumericalID()) {
+        delay = {from.getNumericalID(), 0, 0};
+    }
+    if (estimate == SUMOTime_MAX || estimate <= downstreamCapacity + delay.amount) {
+        return linkPenalty;
+    }
+    const SUMOTime capacity = MAX2(SUMOTime(0), getTLSDelayCapacity(vehicle, queueIndex) - linkPenalty);
+    const SUMOTime advance = MIN2(capacity, estimate - downstreamCapacity - delay.amount);
+    delay.amount += advance;
+    delay.activeShare = advance;
+    return linkPenalty + advance;
 }
 
 

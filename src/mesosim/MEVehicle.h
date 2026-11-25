@@ -390,6 +390,21 @@ public:
         return myWasJammed;
     }
 
+    /// @brief Delay already assigned upstream for a specific signal approach.
+    struct TLSDelay {
+        int from = -1;
+        SUMOTime amount = 0;
+        SUMOTime activeShare = 0;
+    };
+
+    const TLSDelay& getTLSDelay() const {
+        return myTLSDelay;
+    }
+
+    TLSDelay& getTLSDelay() {
+        return myTLSDelay;
+    }
+
     /// @name state io
     //@{
 
@@ -403,6 +418,8 @@ public:
 
 
 protected:
+    TLSDelay myTLSDelay;
+
     /// @brief The segment the vehicle is at
     MESegment* mySegment;
 

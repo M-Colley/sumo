@@ -613,6 +613,11 @@ MEVehicle::saveState(OutputDevice& out) {
     internals.push_back(myWasJammed);
     internals.push_back(myEventIndex);
     internals.push_back(myUnqueuedEventTime);
+    if (myTLSDelay.amount > 0 || myTLSDelay.activeShare > 0) {
+        internals.push_back(myTLSDelay.from);
+        internals.push_back(myTLSDelay.amount);
+        internals.push_back(myTLSDelay.activeShare);
+    }
     out.writeAttr(SUMO_ATTR_STATE, toString(internals));
     // save past stops
     for (SUMOVehicleParameter::Stop stop : myPastStops) {
@@ -667,6 +672,8 @@ MEVehicle::loadState(const SUMOSAXAttributes& attrs, const SUMOTime offset) {
     bis >> myWasJammed;
     bis >> myEventIndex;
     bis >> myUnqueuedEventTime;
+    myTLSDelay = TLSDelay();
+    bis >> myTLSDelay.from >> myTLSDelay.amount >> myTLSDelay.activeShare;
     myDepartPos /= 1000.; // was stored as mm
 
     if (attrs.hasAttribute(SUMO_ATTR_ARRIVALPOS_RANDOMIZED)) {
