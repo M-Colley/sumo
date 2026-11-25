@@ -348,6 +348,9 @@ MSStateHandler::myStartElement(int element, const SUMOSAXAttributes& attrs) {
             if (mySegment == nullptr) {
                 throw ProcessError(TLF("Unknown segment '%' in loaded state.", segmentID));
             }
+            if (attrs.hasAttribute(SUMO_ATTR_STATE)) {
+                mySegment->loadJunctionClearance(attrs.getString(SUMO_ATTR_STATE), myOffset);
+            }
             myQueIndex = 0;
             break;
         }

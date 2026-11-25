@@ -1,0 +1,10 @@
+<routes>
+    <vType id="slow" sigma="0" maxSpeed="1" jmAllwayStopWait="1"/>
+    <vType id="normal" sigma="0" jmAllwayStopWait="1"/>
+    <vehicle id="first" depart="0" type="slow" departPos="400" arrivalPos="100" departSpeed="max">
+        <route edges="1fi 2o"/>
+    </vehicle>
+    <vehicle id="late" depart="104" type="normal" departPos="491.9" arrivalPos="100" departSpeed="max">
+        <route edges="3fi 4o"/>
+    </vehicle>
+</routes>

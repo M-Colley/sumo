@@ -20,11 +20,14 @@
 #include <config.h>
 
 #include <algorithm>
+#include <iomanip>
 #include <limits>
+#include <sstream>
 #include <utils/common/StdDefs.h>
 #include <microsim/MSGlobals.h>
 #include <microsim/MSEdge.h>
 #include <microsim/MSJunction.h>
+#include <microsim/MSJunctionLogic.h>
 #include <microsim/MSNet.h>
 #include <microsim/MSLane.h>
 #include <microsim/MSLink.h>
@@ -40,6 +43,8 @@
 #include <utils/common/MsgHandler.h>
 #include <utils/iodevices/OutputDevice.h>
 #include <utils/common/RandHelper.h>
+#include <utils/common/StringTokenizer.h>
+#include <utils/common/StringUtils.h>
 #include "MEVehicle.h"
 #include "MELoop.h"
 #include "MESegment.h"
@@ -687,6 +692,235 @@ MESegment::computeHeadway(Queue& /*q*/, const Queue& qNext, const MESegment* con
 }
 
 
+
+std::pair<double, double>
+MESegment::getConflictDistances(const MSLink* link, const MSLink* foe) {
+    double first = std::numeric_limits<double>::max();
+    double last = -1.;
+    double prefix = 0;
+    for (const MSLane* via = link->getViaLane(); via != nullptr; ) {
+        const MSLink* exit = via->getLinkCont().front();
+        const auto& foeLanes = exit->getFoeLanes();
+        const auto& conflicts = exit->getConflicts();
+        for (int i = 0; i < (int)foeLanes.size(); ++i) {
+            const MSLane* foeLane = foeLanes[i];
+            const MSLink* foeEntry = foeLane->getEntryLink();
+            if (foeEntry == nullptr || foeEntry->getCorrespondingEntryLink() != foe) {
+                continue;
+            }
+            const double start = exit->getLengthBeforeCrossing(foeLane);
+            if (start != INVALID_DOUBLE) {
+                first = MIN2(first, prefix + start);
+                last = MAX2(last, prefix + start + conflicts[i].conflictSize);
+            }
+        }
+        prefix += via->getLength();
+        via = exit->getViaLane();
+    }
+    return last < 0 ? std::make_pair(INVALID_DOUBLE, INVALID_DOUBLE) : std::make_pair(first, last);
+}
+
+
+// Reserve only the movements that already had to yield to the approaching vehicle.
+static std::vector<const MSLink*>
+getMesoCrossingFoes(const MSLink* link, bool reserve) {
+    std::vector<const MSLink*> result;
+    const MSJunction* junction = link->getJunction();
+    if (link->isTLSControlled() || junction->getType() == SumoXMLNodeType::RAIL_CROSSING) {
+        return result;
+    }
+    const MSJunctionLogic* logic = junction->getLogic();
+    if (logic == nullptr || link->getIndex() < 0 || link->getIndex() >= logic->getLogicSize()) {
+        return result;
+    }
+    const auto& conflicts = logic->getFoesFor(link->getIndex());
+    for (const MSEdge* edge : junction->getIncoming()) {
+        if (!edge->isNormal()) {
+            continue;
+        }
+        for (const MSLane* lane : edge->getLanes()) {
+            for (const MSLink* foe : lane->getLinkCont()) {
+                const int index = foe->getIndex();
+                if (foe->getLaneBefore() != link->getLaneBefore() && foe->getLane() != link->getLane()
+                        && index >= 0 && index < logic->getLogicSize() && conflicts.test(index)) {
+                    const MSLink* yielding = reserve ? foe : link;
+                    const MSLink* conflicting = reserve ? link : foe;
+                    const auto& yieldingFoes = yielding->getFoeLinks();
+                    if (!yielding->havePriority() && !yielding->isTLSControlled()
+                            && std::find(yieldingFoes.begin(), yieldingFoes.end(), conflicting) != yieldingFoes.end()) {
+                        result.push_back(foe);
+                    }
+                }
+            }
+        }
+    }
+    return result;
+}
+
+
+void
+MESegment::reserveJunctionClearance(const MEVehicle* veh, SUMOTime time, const MESegment* next, int nextQueue) {
+    if (veh->getQueIndex() == PARKING_QUEUE) {
+        return;
+    }
+    const bool leaving = myEdge.isInternal();
+    const MSLink* link = leaving ? myEdge.getLanes()[veh->getQueIndex()]->getEntryLink() : getLink(veh);
+    if (link == nullptr) {
+        return;
+    }
+    const MSEdge& incoming = link->getLaneBefore()->getEdge();
+    const MESegment* entry = leaving ? MSGlobals::gMesoNet->getSegmentForEdge(incoming, incoming.getLength()) : this;
+    if (entry == nullptr || !entry->myJunctionControl || entry->myTLSPenalty) {
+        return;
+    }
+    const double speed = MAX2(leaving ? next->getEdge().getLanes()[nextQueue]->getVehicleMaxSpeed(veh)
+                              : next->getVehicleMaxSpeed(*veh, nextQueue), MESO_MIN_SPEED);
+    const double lengthWithGap = veh->getVehicleType().getLengthWithGap();
+    const double fullDistance = link->getViaLane() == nullptr ? link->getLength() : link->getInternalLengthsAfter();
+    for (const MSLink* foe : getMesoCrossingFoes(link, true)) {
+        const double conflictEnd = getConflictDistances(link, foe).second;
+        if (link->getViaLane() != nullptr && conflictEnd == INVALID_DOUBLE) {
+            continue;
+        }
+        const double conflictDistance = conflictEnd == INVALID_DOUBLE ? 0.5 * fullDistance : conflictEnd;
+        const double rearClearDistance = conflictDistance + lengthWithGap - (leaving ? fullDistance : 0.);
+        const SUMOTime clear = time + TIME2STEPS(MAX2(0., rearClearDistance) / speed);
+        const MSEdge& edge = foe->getLaneBefore()->getEdge();
+        MESegment* target = MSGlobals::gMesoNet->getSegmentForEdge(edge, edge.getLength());
+        if (target != nullptr && clear > time) {
+            auto& reservations = target->myJunctionClearance[foe->getIndex()];
+            for (auto it = reservations.begin(); it != reservations.end(); ) {
+                it = it->second.clear <= time ? reservations.erase(it) : std::next(it);
+            }
+            const double approachSpeed = leaving ? speed : link->getApproaching(veh).speed;
+            const double foeEntryDistance = getConflictDistances(foe, link).first;
+            const auto result = reservations.emplace(veh->getID(),
+                                CrossingVehicle{veh->getVehicleType().getID(), approachSpeed,
+                                                foeEntryDistance == INVALID_DOUBLE ? 0.5 * foe->getLength()
+                                                : MAX2(0., foeEntryDistance), clear});
+            result.first->second.clear = MAX2(result.first->second.clear, clear);
+        }
+    }
+}
+
+
+static bool
+ignoreCrossingFoe(const MEVehicle* veh, const std::string& id, const std::string& type, double approachSpeed) {
+    const auto& settings = veh->getVehicleType().getParameter();
+    const double junctionProbability = settings.getJMParam(SUMO_ATTR_JM_IGNORE_JUNCTION_FOE_PROB, 0);
+    if (junctionProbability > 0 && junctionProbability >= RandHelper::rand(veh->getRNG())) {
+        return true;
+    }
+    const double probability = settings.getJMParam(SUMO_ATTR_JM_IGNORE_FOE_PROB, 0);
+    if (probability > 0 && settings.getJMParam(SUMO_ATTR_JM_IGNORE_FOE_SPEED, 0) >= approachSpeed
+            && probability >= RandHelper::rand(veh->getRNG())) {
+        return true;
+    }
+    const auto& param = veh->getParameter();
+    if (param.wasSet(VEHPARS_JUNCTIONMODEL_PARAMS_SET)) {
+        const auto types = StringTokenizer(param.getParameter(toString(SUMO_ATTR_JM_IGNORE_TYPES), "")).getVector();
+        const auto ids = StringTokenizer(param.getParameter(toString(SUMO_ATTR_JM_IGNORE_IDS), "")).getVector();
+        return std::find(types.begin(), types.end(), type) != types.end()
+               || std::find(ids.begin(), ids.end(), id) != ids.end();
+    }
+    return false;
+}
+
+
+SUMOTime
+MESegment::getJunctionClearance(const MEVehicle* veh, const MESegment* next, int nextQueue) const {
+    const MSLink* link = myTLSPenalty ? nullptr : getLink(veh);
+    if (link == nullptr || link->havePriority() || limitedControlOverride(link)
+            || (veh->getImpatience() == 1 && !link->getLane()->getEdge().isRoundabout())) {
+        return -1;
+    }
+    const auto stored = myJunctionClearance.find(link->getIndex());
+    SUMOTime clear = -1;
+    const double speedToConflict = MAX2(next->getVehicleMaxSpeed(*veh, nextQueue), MESO_MIN_SPEED);
+    std::map<std::string, bool> ignored;
+    const auto shouldIgnore = [&ignored, veh](const std::string& id, const std::string& type, double speed) {
+        const auto found = ignored.find(id);
+        if (found != ignored.end()) {
+            return found->second;
+        }
+        return ignored.emplace(id, ignoreCrossingFoe(veh, id, type, speed)).first->second;
+    };
+    if (stored != myJunctionClearance.end()) {
+        for (const auto& vehicle : stored->second) {
+            const CrossingVehicle& crossing = vehicle.second;
+            // The next vehicle can enter before the rear clears if it still has room to approach the conflict.
+            const SUMOTime enter = crossing.clear - TIME2STEPS(crossing.foeEntryDistance / speedToConflict);
+            if (enter > veh->getEventTime() && !shouldIgnore(vehicle.first, crossing.type, crossing.approachSpeed)) {
+                clear = MAX2(clear, enter);
+            }
+        }
+    }
+    if (!MSGlobals::gUsingInternalLanes) {
+        return clear;
+    }
+    for (const MSLink* foe : getMesoCrossingFoes(link, false)) {
+        std::pair<double, double> conflict = {INVALID_DOUBLE, INVALID_DOUBLE};
+        const double entryDistance = getConflictDistances(link, foe).first;
+        const SUMOTime earliestToConflict = entryDistance == INVALID_DOUBLE ? 0
+                                            : TIME2STEPS(MAX2(0., entryDistance) / speedToConflict);
+        double prefix = 0;
+        for (const MSLane* via = foe->getViaLane(); via != nullptr; via = via->getLinkCont().front()->getViaLane()) {
+            const MESegment* seg = MSGlobals::gMesoNet->getSegmentForEdge(via->getEdge());
+            for (; seg != nullptr; seg = seg->getNextSegment()) {
+                const double segmentEnd = prefix + seg->getLength();
+                const int queue = seg->numQueues() == 1 ? 0 : via->getIndex();
+                for (const MEVehicle* occupant : seg->getQueue(queue)) {
+                    const double speed = MAX2(seg->getVehicleMaxSpeed(*occupant, queue), MESO_MIN_SPEED);
+                    const SUMOTime nominalExit = occupant->getLastEntryTime() + TIME2STEPS(seg->getLength() / speed);
+                    const SUMOTime predictedExit = MIN2(nominalExit, occupant->getUnqueuedEventTime());
+                    if (occupant->getEventTime() <= predictedExit) {
+                        continue;
+                    }
+                    if (conflict.first == INVALID_DOUBLE) {
+                        conflict = getConflictDistances(foe, link);
+                    }
+                    if (conflict.first == INVALID_DOUBLE || conflict.first > segmentEnd) {
+                        continue;
+                    }
+                    const double rearClearDistance = conflict.second + occupant->getVehicleType().getLengthWithGap();
+                    if (rearClearDistance >= prefix) {
+                        // Project progress with the occupant's current meso traversal speed.
+                        const double remaining = rearClearDistance - segmentEnd;
+                        const double advanceSpeed = remaining < 0 ? MAX2(occupant->getAverageSpeed(), MESO_MIN_SPEED) : speed;
+                        const SUMOTime delayed = occupant->getEventTime() + TIME2STEPS(remaining / advanceSpeed)
+                                                 - earliestToConflict + 1;
+                        if (delayed > clear && !shouldIgnore(occupant->getID(), occupant->getVehicleType().getID(), speed)) {
+                            clear = delayed;
+                        }
+                    }
+                }
+                prefix = segmentEnd;
+            }
+        }
+    }
+    return clear;
+}
+
+
+void
+MESegment::loadJunctionClearance(const std::string& state, SUMOTime offset) {
+    std::istringstream in(state);
+    int index;
+    CrossingVehicle vehicle;
+    std::string id;
+    while (in >> index) {
+        if (!(in >> std::quoted(id) >> std::quoted(vehicle.type) >> vehicle.approachSpeed >> vehicle.foeEntryDistance >> vehicle.clear) || index < 0) {
+            throw ProcessError(TLF("Invalid junction clearance on meso segment '%'.", getID()));
+        }
+        vehicle.clear -= offset;
+        myJunctionClearance[index][id] = vehicle;
+    }
+    if (!in.eof()) {
+        throw ProcessError(TLF("Invalid junction clearance on meso segment '%'.", getID()));
+    }
+}
+
+
 void
 MESegment::send(MEVehicle* veh, MESegment* const next, const int nextQIdx, SUMOTime time, const MSMoveReminder::Notification reason) {
     Queue& q = myQueues[veh->getQueIndex()];
@@ -945,7 +1179,20 @@ MESegment::getEventTime() const {
 
 void
 MESegment::saveState(OutputDevice& out) const {
-    bool write = false;
+    std::ostringstream clearances;
+    clearances.precision(std::numeric_limits<double>::max_digits10);
+    for (const auto& movement : myJunctionClearance) {
+        for (const auto& vehicle : movement.second) {
+            const CrossingVehicle& crossing = vehicle.second;
+            if (crossing.clear > SIMSTEP) {
+                clearances << movement.first << ' ' << std::quoted(vehicle.first) << ' '
+                           << std::quoted(crossing.type) << ' ' << crossing.approachSpeed << ' ' << crossing.foeEntryDistance
+                           << ' ' << crossing.clear << ' ';
+            }
+        }
+    }
+    const std::string clearanceState = clearances.str();
+    bool write = !clearanceState.empty();
     for (int i = 0; i < (int)myQueues.size(); i++) {
         if (myQueues[i].getBlockTime() != -1 || !myQueues[i].getVehicles().empty() || getQueueExtraState(i) != "") {
             write = true;
@@ -954,6 +1201,9 @@ MESegment::saveState(OutputDevice& out) const {
     }
     if (write) {
         out.openTag(SUMO_TAG_SEGMENT).writeAttr(SUMO_ATTR_ID, getID());
+        if (!clearanceState.empty()) {
+            out.writeAttr(SUMO_ATTR_STATE, StringUtils::escapeXML(clearanceState));
+        }
         for (int i = 0; i < (int)myQueues.size(); i++) {
             const Queue& q = myQueues[i];
             out.openTag(SUMO_TAG_VIEWSETTINGS_VEHICLES);
@@ -973,6 +1223,7 @@ MESegment::saveState(OutputDevice& out) const {
 
 void
 MESegment::clearState() {
+    myJunctionClearance.clear();
     for (Queue& q : myQueues) {
         q.getModifiableVehicles().clear();
     }

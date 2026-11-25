@@ -168,6 +168,16 @@ MELoop::changeSegment(MEVehicle* veh, SUMOTime leaveTime, MESegment* const toSeg
     }
     if (ps == MESegment::PROCEED_YES) {
         if (onSegment != nullptr) {
+            if (!ignoreLink && onSegment->getEdge().isNormal() && onSegment->getNextSegment() == nullptr) {
+                const SUMOTime clearance = onSegment->getJunctionClearance(veh, toSegment, qIdx);
+                if (clearance > leaveTime) {
+                    return clearance;
+                }
+                onSegment->reserveJunctionClearance(veh, leaveTime, toSegment, qIdx);
+            } else if (!ignoreLink && onSegment->getEdge().isInternal() && toSegment->getEdge().isNormal()) {
+                // Update clearance from the actual exit when a crossing has taken longer than expected.
+                onSegment->reserveJunctionClearance(veh, leaveTime, toSegment, qIdx);
+            }
             if (veh->getQueIndex() == MESegment::PARKING_QUEUE) { // parking or just aborted parking
                 if (veh->isParking()) {
                     veh->processStop();

@@ -20,6 +20,7 @@
 #pragma once
 #include <config.h>
 
+#include <map>
 #include <vector>
 #include <cassert>
 #include <utils/common/SUMOVehicleClass.h>
@@ -374,6 +375,15 @@ public:
      */
     virtual void send(MEVehicle* veh, MESegment* const next, const int nextQIdx, SUMOTime time, const MSMoveReminder::Notification reason);
 
+    /// @brief Reserve the physical foe movements of a vehicle that enters this junction.
+    void reserveJunctionClearance(const MEVehicle* veh, SUMOTime time, const MESegment* next, int nextQueue);
+
+    /// @brief Return the scheduled clearance of the vehicle's selected movement.
+    SUMOTime getJunctionClearance(const MEVehicle* veh, const MESegment* next, int nextQueue) const;
+
+    /// @brief Restore active junction movement clearances.
+    void loadJunctionClearance(const std::string& state, SUMOTime offset);
+
     /** @brief Adds the vehicle to the segment, adapting its parameters
      *
      * @param[in] veh The vehicle in question
@@ -649,6 +659,19 @@ protected:
 
     /// @brief The car queues. Vehicles are inserted in the front and removed in the back
     std::vector<Queue> myQueues;
+
+    struct CrossingVehicle {
+        std::string type;
+        double approachSpeed;
+        double foeEntryDistance;
+        SUMOTime clear;
+    };
+
+    /// @brief Keep crossing vehicles by their yielding connection and vehicle ID.
+    std::map<int, std::map<std::string, CrossingVehicle> > myJunctionClearance;
+
+    /// @brief Distance from the movement start through its last shared conflict point.
+    static std::pair<double, double> getConflictDistances(const MSLink* link, const MSLink* foe);
 
     /// @brief The cached value for the number of vehicles
     int myNumVehicles;
