@@ -458,6 +458,10 @@ MSCalibrator::execute(SUMOTime currentTime) {
             newPars->id = newID;
             newPars->depart = currentTime;
             newPars->routeid = route->getID();
+            if (myPos > 0 && newPars->departPosProcedure == DepartPosDefinition::DEFAULT) {
+                newPars->departPos = myPos;
+                newPars->departPosProcedure = DepartPosDefinition::GIVEN;
+            }
             newPars->departLaneProcedure = DepartLaneDefinition::FIRST_ALLOWED; // ensure successful vehicle creation
             MSVehicle* vehicle;
             try {
