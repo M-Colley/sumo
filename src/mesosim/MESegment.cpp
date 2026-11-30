@@ -1085,13 +1085,27 @@ MESegment::distributeTLSDelay(MEVehicle& vehicle, int queueIndex, SUMOTime linkP
                 delay = MEVehicle::TLSDelay();
                 return linkPenalty;
             }
-            // A shared upstream queue would delay bypass traffic behind this vehicle.
+            // Use only the actual queue of the current segment at a branching edge.
             const auto& successors = previous->myEdge.getSuccessors();
-            if (std::any_of(successors.begin(), successors.end(), [next](const MSEdge* successor) {
-                return !successor->isTazConnector() && successor != next;
-            })) {
-                delay = MEVehicle::TLSDelay();
-                return linkPenalty;
+            for (const MSEdge* alternative : successors) {
+                if (alternative->isTazConnector() || alternative == next) {
+                    continue;
+                }
+                bool canBypass = false;
+                const auto followers = previous->myFollowerMap.find(alternative);
+                if (previous == this && followers != previous->myFollowerMap.end()) {
+                    for (int other = 0; other < (int)myQueues.size(); ++other) {
+                        if (other != queueIndex && (followers->second & (1 << other))
+                                && myQueues[other].allows(vehicle.getVClass())) {
+                            canBypass = true;
+                            break;
+                        }
+                    }
+                }
+                if (!canBypass) {
+                    delay = MEVehicle::TLSDelay();
+                    return linkPenalty;
+                }
             }
             segment = MSGlobals::gMesoNet->getSegmentForEdge(*next);
             if (segment == nullptr) {
