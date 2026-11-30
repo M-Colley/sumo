@@ -105,6 +105,26 @@ public:
         The definition of the effort depends on the wished routing scheme */
     bool compute(const E* from, const E* to, const V* const vehicle,
                  SUMOTime msTime, std::vector<const E*>& into, bool silent = false) {
+        return computeImpl<false>(from, to, vehicle, msTime, into, silent, [](double) { return true; }, nullptr);
+    }
+
+
+    template<class CanImprove>
+    bool computeWithLimit(const E* from, const E* to, const V* const vehicle,
+                          SUMOTime msTime, std::vector<const E*>& into, bool silent,
+                          CanImprove canImprove, bool& exceeded) {
+        exceeded = false;
+        if (this->myBulkMode || this->myAutoBulkMode) {
+            return compute(from, to, vehicle, msTime, into, silent);
+        }
+        return computeImpl<true>(from, to, vehicle, msTime, into, silent, canImprove, &exceeded);
+    }
+
+
+    template<bool bounded, class CanImprove>
+    bool computeImpl(const E* from, const E* to, const V* const vehicle,
+                     SUMOTime msTime, std::vector<const E*>& into, bool silent,
+                     CanImprove canImprove, bool* exceeded) {
         assert(from != nullptr && (vehicle == nullptr || to != nullptr));
         // check whether from and to can be used
         if (this->isProhibited(from, vehicle, STEPS2TIME(msTime))) {
@@ -170,6 +190,13 @@ public:
             num_visited += 1;
             // use the node with the minimal length
             auto* const minimumInfo = this->myFrontierList.front();
+            if constexpr (bounded) {
+                if (!canImprove(minimumInfo->effort)) {
+                    *exceeded = true;
+                    this->endQuery(num_visited - 1);
+                    return false;
+                }
+            }
             const E* const minEdge = minimumInfo->edge;
 #ifdef DijkstraRouter_DEBUG_QUERY
             std::cout << "DEBUG: hit=" << minEdge->getID()

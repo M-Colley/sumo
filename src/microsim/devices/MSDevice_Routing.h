@@ -174,6 +174,10 @@ public:
     /// @brief whether the change in saving is enough to trigger rerouting
     bool sufficientSaving(double oldCost, double newCost);
 
+    bool hasImprovementThreshold() const {
+        return myThresholdFactor > 1. || myThresholdTime > 0.;
+    }
+
 private:
 
     /** @brief Constructor

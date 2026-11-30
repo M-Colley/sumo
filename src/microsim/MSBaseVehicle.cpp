@@ -25,10 +25,13 @@
 #include <iostream>
 #include <cassert>
 #include <algorithm>
+#include <cmath>
 #include <functional>
 #include <utils/common/StdDefs.h>
 #include <utils/common/MsgHandler.h>
 #include <utils/options/OptionsCont.h>
+#include <utils/router/AStarRouter.h>
+#include <utils/router/DijkstraRouter.h>
 #include <utils/iodevices/OutputDevice.h>
 #include <utils/emissions/PollutantsInterface.h>
 #include <utils/emissions/HelpersHarmonoise.h>
@@ -389,6 +392,21 @@ MSBaseVehicle::reroute(SUMOTime t, const std::string& info, SUMOAbstractRouter<M
     auto stopIt = myStops.begin();
     SUMOTime startTime = t;
     bool hasSkipped = false;
+    double cachedPreviousCost = -1.;
+    MSDevice_Routing* improvementDevice = nullptr;
+    if (!onInit && !withTaz && info == "device.rerouting"
+            && myStops.empty() && myParameter->via.empty() && jumps.empty()
+            && stops.size() == 1 && stops.front().isSink && source != sink
+            && !oldEdgesRemaining.empty() && oldEdgesRemaining.front() == source && oldEdgesRemaining.back() == sink
+            && router.usesUnmodifiedEffort(&MSRoutingEngine::getEffort)) {
+        auto* device = static_cast<MSDevice_Routing*>(getDevice(typeid(MSDevice_Routing)));
+        if (device != nullptr && device->hasImprovementThreshold()) {
+            cachedPreviousCost = router.recomputeCosts(oldEdgesRemaining, this, t);
+            if (cachedPreviousCost >= 0. && std::isfinite(cachedPreviousCost)) {
+                improvementDevice = device;
+            }
+        }
+    }
     const double origSourcePos = sourcePos;
     const MSEdge* origSource = source;
     const SUMOTime maxDelay = TIME2STEPS(getFloatParam(toString(SUMO_TAG_CLOSING_REROUTE) + ".maxDelay", false, MSTriggeredRerouter::DEFAULT_MAXDELAY, false));
@@ -403,7 +421,38 @@ MSBaseVehicle::reroute(SUMOTime t, const std::string& info, SUMOAbstractRouter<M
             continue;
         }
         // !!! need to adapt t here
-        router.compute(source, sourcePos, stopEdge, stopEdgeInfo.pos, this, t, into, silent || priority >= 0);
+        bool searchedWithLimit = false;
+        bool limitExceeded = false;
+        if (improvementDevice != nullptr) {
+            const auto canImprove = [improvementDevice, cachedPreviousCost](double effort) {
+                return improvementDevice->sufficientSaving(cachedPreviousCost, effort);
+            };
+            if (auto* dijkstra = dynamic_cast<DijkstraRouter<MSEdge, SUMOVehicle>*>(&router)) {
+                dijkstra->computeWithLimit(source, stopEdge, this, t, into, silent || priority >= 0,
+                                           canImprove, limitExceeded);
+                searchedWithLimit = true;
+            } else if (auto* astar = dynamic_cast<AStarRouter<MSEdge, SUMOVehicle, MSMapMatcher>*>(&router)) {
+                astar->computeWithLimit(source, stopEdge, this, t, into, silent || priority >= 0,
+                                        canImprove, limitExceeded);
+                searchedWithLimit = true;
+            }
+            if (limitExceeded) {
+                bool validRoute = router.isValid(oldEdgesRemaining, this, STEPS2TIME(t));
+                for (auto i = oldEdgesRemaining.begin(); validRoute && i + 1 != oldEdgesRemaining.end(); ++i) {
+                    const auto& successors = (*i)->getViaSuccessors(getVClass(), ignoreTransientPermissions());
+                    validRoute = std::any_of(successors.begin(), successors.end(), [next = *(i + 1)](const auto& connection) {
+                        return connection.first == next;
+                    });
+                }
+                if (validRoute) {
+                    return true;
+                }
+                searchedWithLimit = false;
+            }
+        }
+        if (!searchedWithLimit) {
+            router.compute(source, sourcePos, stopEdge, stopEdgeInfo.pos, this, t, into, silent || priority >= 0);
+        }
 #ifdef DEBUG_REROUTE
         if (DEBUG_COND) {
             std::cout << SIMTIME << " reroute veh=" << getID() << " source=" << source->getID() << " sourcePos=" << sourcePos << " target=" << stopEdgeInfo.edge->getID() << " targetPos=" << stopEdgeInfo.pos << " edges=" << toString(into) << "\n";
@@ -505,7 +554,8 @@ MSBaseVehicle::reroute(SUMOTime t, const std::string& info, SUMOAbstractRouter<M
     const double routeCost = router.recomputeCosts(edges, this, t);
     // trips have no loaded route to compare against when routed on insertion
     const bool isTripInit = onInit && myParameter->wasSet(VEHPARS_FORCE_REROUTE);
-    const double previousCost = isTripInit ? routeCost : router.recomputeCosts(oldEdgesRemaining, this, t);
+    const double previousCost = isTripInit ? routeCost : (cachedPreviousCost >= 0.
+                                ? cachedPreviousCost : router.recomputeCosts(oldEdgesRemaining, this, t));
     const double savings = previousCost - routeCost;
     bool savingsOk = isTripInit || info != "device.rerouting" || gWeightsRandomFactor != 1;
     if (!savingsOk) {
