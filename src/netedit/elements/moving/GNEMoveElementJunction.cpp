@@ -161,7 +161,8 @@ GNEMoveElementJunction::commitMoveShape(const GNEMoveResult& moveResult, GNEUndo
             undoList->begin(myJunction, TLF("moving shape of %", myJunction->getTagStr()));
             myJunction->setAttribute(SUMO_ATTR_SHAPE, toString(moveResult.shapeToUpdate), undoList);
             undoList->end();
-        } else if (myJunction->getNBNode()->hasCustomShape()) {
+        } else if (myJunction->getNBNode()->hasCustomShape() &&
+                   !myJunction->getNet()->getViewParent()->getMoveFrame()->getNetworkMoveOptions()->getMoveOnlyJunctionCenter()) {
             // commit new shape
             undoList->begin(myJunction, TLF("moving custom shape of %", myJunction->getTagStr()));
             myJunction->setAttribute(SUMO_ATTR_POSITION, toString(moveResult.shapeToUpdate.front()), undoList);
