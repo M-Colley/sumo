@@ -108,7 +108,7 @@ SPDX-License-Identifier: EPL-2.0 OR GPL-2.0-or-later
         <lane id="E0_0" index="0" allow="pedestrian" speed="13.89" length="26.00" width="2.00" shape="-39.20,13.00 -39.20,-13.00"/>
         <lane id="E0_1" index="1" disallow="pedestrian" speed="13.89" length="26.00" shape="-36.60,13.00 -36.60,-13.00"/>
     </edge>
-    <edge id="Edge0" from="Junction0" to="Junction1" priority="-1" length="65.00">
+    <edge id="Edge0" from="Junction0" to="Junction1" priority="-1" type="priorityRoad" length="65.00">
         <lane id="Edge0_0" index="0" allow="pedestrian" speed="13.89" length="65.00" width="2.00" shape="-27.80,-24.00 30.00,-24.00"/>
         <lane id="Edge0_1" index="1" disallow="pedestrian" speed="13.89" length="65.00" width="3.00" shape="-27.80,-21.50 30.00,-21.50"/>
     </edge>

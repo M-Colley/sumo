@@ -3,6 +3,12 @@ Finding reference
 TestFunctions: 'reference.png' found. Position: 304 - 168
 busStop
 TestFunctions: Clicked over position 685 - 611
+TestFunctions: Clicked over position 685 - 611
+priorityRoad
+preference
+blue
+0.0000000001
+0
 input_additionals_B.add.xml
 TestFunctions: Clicked over position 304 - 168
 TestFunctions: Clicked over position 304 - 168
