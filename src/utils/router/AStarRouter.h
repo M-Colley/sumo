@@ -128,26 +128,28 @@ public:
     /** @brief Builds the route between the given edges using the minimum travel time */
     bool compute(const E* from, const E* to, const V* const vehicle,
                  SUMOTime msTime, std::vector<const E*>& into, bool silent = false) {
-        return computeImpl<false>(from, to, vehicle, msTime, into, silent, [](double) { return true; }, nullptr);
+        return computeImpl<false>(from, to, vehicle, msTime, into, silent, 0., nullptr);
     }
 
+    /// @brief Whether the router uses the requested nonnegative effort without resumable state.
+    bool canLimitEffort(typename SUMOAbstractRouter<E, V>::Operation effort) const {
+        return this->myOperation == effort && this->myProhibited.empty()
+               && !this->myBulkMode && !this->myAutoBulkMode && myLookupTable == nullptr;
+    }
 
-    template<class CanImprove>
     bool computeWithLimit(const E* from, const E* to, const V* const vehicle,
                           SUMOTime msTime, std::vector<const E*>& into, bool silent,
-                          CanImprove canImprove, bool& exceeded) {
+                          double effortCeiling, bool& exceeded) {
+        assert(canLimitEffort(this->myOperation));
         exceeded = false;
-        if (this->myBulkMode || this->myAutoBulkMode || myLookupTable != nullptr) {
-            return compute(from, to, vehicle, msTime, into, silent);
-        }
-        return computeImpl<true>(from, to, vehicle, msTime, into, silent, canImprove, &exceeded);
+        return computeImpl<true>(from, to, vehicle, msTime, into, silent, effortCeiling, &exceeded);
     }
 
-
-    template<bool bounded, class CanImprove>
+private:
+    template<bool bounded>
     bool computeImpl(const E* from, const E* to, const V* const vehicle,
                      SUMOTime msTime, std::vector<const E*>& into, bool silent,
-                     CanImprove canImprove, bool* exceeded) {
+                     double effortCeiling, bool* exceeded) {
         assert(from != nullptr && to != nullptr);
         // check whether from and to can be used
         if (this->isProhibited(from, vehicle, STEPS2TIME(msTime))) {
@@ -188,17 +190,28 @@ public:
         int num_visited = 0;
         const bool mayRevisit = myLookupTable != nullptr && !myLookupTable->consistent();
         const double speed = vehicle == nullptr ? myMaxSpeed : MIN2(vehicle->getMaxSpeed(), myMaxSpeed * vehicle->getChosenSpeedFactor());
-        // The heuristic controls traversal order. Certify a cutoff with accumulated costs.
-        [[maybe_unused]] std::size_t affordableFrontier = 1;
+        [[maybe_unused]] const typename SUMOAbstractRouter<E, V>::EdgeInfo* affordable = nullptr;
+        [[maybe_unused]] int nextProbe = 0;
         while (!this->myFrontierList.empty()) {
             num_visited += 1;
             // use the node with the minimal length
             auto* const minimumInfo = this->myFrontierList.front();
             if constexpr (bounded) {
-                if (affordableFrontier == 0) {
-                    *exceeded = true;
-                    this->endQuery(num_visited - 1);
-                    return false;
+                if (minimumInfo->effort > effortCeiling && (affordable == nullptr || affordable->visited)
+                        && num_visited >= nextProbe) {
+                    // A previously found frontier entry stays affordable while unvisited.
+                    const auto affordableEntry = std::find_if(this->myFrontierList.begin(),
+                        this->myFrontierList.end(), [effortCeiling](const auto* entry) {
+                            return entry->effort <= effortCeiling;
+                        });
+                    if (affordableEntry == this->myFrontierList.end()) {
+                        *exceeded = true;
+                        this->endQuery(num_visited - 1);
+                        return false;
+                    }
+                    affordable = *affordableEntry;
+                    // Large scans are spaced across subsequent expansions.
+                    nextProbe = num_visited + (int)std::distance(this->myFrontierList.begin(), affordableEntry) / 4;
                 }
             }
             const E* const minEdge = minimumInfo->edge;
@@ -238,11 +251,6 @@ public:
                 }
 #endif
                 return true;
-            }
-            if constexpr (bounded) {
-                if (canImprove(minimumInfo->effort)) {
-                    --affordableFrontier;
-                }
             }
             std::pop_heap(this->myFrontierList.begin(), this->myFrontierList.end(), myComparator);
             this->myFrontierList.pop_back();
@@ -286,30 +294,15 @@ public:
                     }
 #endif
                     if (oldEffort == std::numeric_limits<double>::max()) {
-                        if constexpr (bounded) {
-                            if (canImprove(effort)) {
-                                ++affordableFrontier;
-                            }
-                        }
                         this->myFrontierList.push_back(&followerInfo);
                         std::push_heap(this->myFrontierList.begin(), this->myFrontierList.end(), myComparator);
                     } else {
                         auto fi = std::find(this->myFrontierList.begin(), this->myFrontierList.end(), &followerInfo);
                         if (fi == this->myFrontierList.end()) {
                             assert(mayRevisit);
-                            if constexpr (bounded) {
-                                if (canImprove(effort)) {
-                                    ++affordableFrontier;
-                                }
-                            }
                             this->myFrontierList.push_back(&followerInfo);
                             std::push_heap(this->myFrontierList.begin(), this->myFrontierList.end(), myComparator);
                         } else {
-                            if constexpr (bounded) {
-                                if (!canImprove(oldEffort) && canImprove(effort)) {
-                                    ++affordableFrontier;
-                                }
-                            }
                             std::push_heap(this->myFrontierList.begin(), fi + 1, myComparator);
                         }
                     }

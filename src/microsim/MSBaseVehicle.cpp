@@ -394,16 +394,24 @@ MSBaseVehicle::reroute(SUMOTime t, const std::string& info, SUMOAbstractRouter<M
     bool hasSkipped = false;
     double cachedPreviousCost = -1.;
     MSDevice_Routing* improvementDevice = nullptr;
-    if (!onInit && !withTaz && info == "device.rerouting"
+    DijkstraRouter<MSEdge, SUMOVehicle>* thresholdRouter = nullptr;
+    AStarRouter<MSEdge, SUMOVehicle, MSMapMatcher>* thresholdAStar = nullptr;
+    if (!onInit && !withTaz && info == "device.rerouting" && gWeightsRandomFactor == 1
             && myStops.empty() && myParameter->via.empty() && jumps.empty()
             && stops.size() == 1 && stops.front().isSink && source != sink
-            && !oldEdgesRemaining.empty() && oldEdgesRemaining.front() == source && oldEdgesRemaining.back() == sink
-            && router.usesUnmodifiedEffort(&MSRoutingEngine::getEffort)) {
+            && !source->isTazConnector() && !sink->isTazConnector()
+            && !oldEdgesRemaining.empty() && oldEdgesRemaining.front() == source && oldEdgesRemaining.back() == sink) {
         auto* device = static_cast<MSDevice_Routing*>(getDevice(typeid(MSDevice_Routing)));
         if (device != nullptr && device->hasImprovementThreshold()) {
-            cachedPreviousCost = router.recomputeCosts(oldEdgesRemaining, this, t);
-            if (cachedPreviousCost >= 0. && std::isfinite(cachedPreviousCost)) {
-                improvementDevice = device;
+            thresholdRouter = dynamic_cast<DijkstraRouter<MSEdge, SUMOVehicle>*>(&router);
+            thresholdAStar = dynamic_cast<AStarRouter<MSEdge, SUMOVehicle, MSMapMatcher>*>(&router);
+            if ((thresholdRouter != nullptr && thresholdRouter->canLimitEffort(&MSRoutingEngine::getEffort))
+                    || (thresholdAStar != nullptr && thresholdAStar->canLimitEffort(&MSRoutingEngine::getEffort))) {
+                const double oldCost = router.recomputeCosts(oldEdgesRemaining, this, t);
+                if (oldCost >= 0. && std::isfinite(oldCost)) {
+                    cachedPreviousCost = oldCost;
+                    improvementDevice = device;
+                }
             }
         }
     }
@@ -421,23 +429,23 @@ MSBaseVehicle::reroute(SUMOTime t, const std::string& info, SUMOAbstractRouter<M
             continue;
         }
         // !!! need to adapt t here
-        bool searchedWithLimit = false;
         bool limitExceeded = false;
         if (improvementDevice != nullptr) {
             const auto canImprove = [improvementDevice, cachedPreviousCost](double effort) {
                 return improvementDevice->sufficientSaving(cachedPreviousCost, effort);
             };
-            if (auto* dijkstra = dynamic_cast<DijkstraRouter<MSEdge, SUMOVehicle>*>(&router)) {
-                dijkstra->computeWithLimit(source, stopEdge, this, t, into, silent || priority >= 0,
-                                           canImprove, limitExceeded);
-                searchedWithLimit = true;
-            } else if (auto* astar = dynamic_cast<AStarRouter<MSEdge, SUMOVehicle, MSMapMatcher>*>(&router)) {
-                astar->computeWithLimit(source, stopEdge, this, t, into, silent || priority >= 0,
-                                        canImprove, limitExceeded);
-                searchedWithLimit = true;
+            if (thresholdRouter != nullptr) {
+                thresholdRouter->computeWithLimit(source, stopEdge, this, t, into, silent || priority >= 0,
+                                                  canImprove, limitExceeded);
+            } else {
+                thresholdAStar->computeWithLimit(source, stopEdge, this, t, into, silent || priority >= 0,
+                    improvementDevice->getImprovementEffortCeiling(cachedPreviousCost), limitExceeded);
             }
             if (limitExceeded) {
-                bool validRoute = router.isValid(oldEdgesRemaining, this, STEPS2TIME(t));
+                // The savings threshold is waived when the old route is invalid.
+                std::string reason;
+                bool validRoute = hasValidRoute(reason, oldEdgesRemaining.begin(), oldEdgesRemaining.end(), true)
+                                  && router.isValid(oldEdgesRemaining, this, STEPS2TIME(t));
                 for (auto i = oldEdgesRemaining.begin(); validRoute && i + 1 != oldEdgesRemaining.end(); ++i) {
                     const auto& successors = (*i)->getViaSuccessors(getVClass(), ignoreTransientPermissions());
                     validRoute = std::any_of(successors.begin(), successors.end(), [next = *(i + 1)](const auto& connection) {
@@ -447,10 +455,9 @@ MSBaseVehicle::reroute(SUMOTime t, const std::string& info, SUMOAbstractRouter<M
                 if (validRoute) {
                     return true;
                 }
-                searchedWithLimit = false;
             }
         }
-        if (!searchedWithLimit) {
+        if (improvementDevice == nullptr || limitExceeded) {
             router.compute(source, sourcePos, stopEdge, stopEdgeInfo.pos, this, t, into, silent || priority >= 0);
         }
 #ifdef DEBUG_REROUTE

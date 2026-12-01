@@ -190,10 +190,6 @@ public:
         return myType;
     }
 
-    bool usesUnmodifiedEffort(Operation effort) const {
-        return myOperation == effort && myProhibited.empty();
-    }
-
     inline const typename SUMOAbstractRouter<E, V>::EdgeInfo& getEdgeInfo(int index) const {
         return myEdgeInfos[index];
     }

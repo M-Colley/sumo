@@ -174,6 +174,14 @@ public:
     /// @brief whether the change in saving is enough to trigger rerouting
     bool sufficientSaving(double oldCost, double newCost);
 
+    /// @brief Conservative upper cost bound for a route that could improve.
+    double getImprovementEffortCeiling(double oldCost) const {
+        const double ratioCeiling = myThresholdFactor > 0. ? oldCost / myThresholdFactor
+            : std::numeric_limits<double>::infinity();
+        return MAX2(0., MIN2(ratioCeiling, oldCost - myThresholdTime));
+    }
+
+    /// @brief Whether rerouting requires a minimum improvement.
     bool hasImprovementThreshold() const {
         return myThresholdFactor > 1. || myThresholdTime > 0.;
     }

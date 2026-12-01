@@ -109,18 +109,26 @@ public:
     }
 
 
+    /// @brief Whether a fresh query uses the requested nonnegative effort operation.
+    bool canLimitEffort(typename SUMOAbstractRouter<E, V>::Operation effort) const {
+        return this->myOperation == effort && this->myTTOperation == nullptr
+               && myExternalEffort == nullptr && this->myProhibited.empty()
+               && !this->myBulkMode && !this->myAutoBulkMode;
+    }
+
+
+    /// @brief Search until the smallest frontier effort cannot meet the caller's limit.
     template<class CanImprove>
     bool computeWithLimit(const E* from, const E* to, const V* const vehicle,
                           SUMOTime msTime, std::vector<const E*>& into, bool silent,
                           CanImprove canImprove, bool& exceeded) {
+        assert(canLimitEffort(this->myOperation));
         exceeded = false;
-        if (this->myBulkMode || this->myAutoBulkMode) {
-            return compute(from, to, vehicle, msTime, into, silent);
-        }
         return computeImpl<true>(from, to, vehicle, msTime, into, silent, canImprove, &exceeded);
     }
 
 
+private:
     template<bool bounded, class CanImprove>
     bool computeImpl(const E* from, const E* to, const V* const vehicle,
                      SUMOTime msTime, std::vector<const E*>& into, bool silent,
@@ -191,9 +199,13 @@ public:
             // use the node with the minimal length
             auto* const minimumInfo = this->myFrontierList.front();
             if constexpr (bounded) {
+                // Nonnegative edge costs make the heap minimum a lower bound.
                 if (!canImprove(minimumInfo->effort)) {
                     *exceeded = true;
                     this->endQuery(num_visited - 1);
+#ifdef DijkstraRouter_DEBUG_QUERY_VISITED
+                    DijkstraRouter_DEBUG_QUERY_VISITED_OUT << " </interval>\n</edgeData>\n";
+#endif
                     return false;
                 }
             }
