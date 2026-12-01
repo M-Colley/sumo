@@ -58,6 +58,11 @@ MSQueueExport::write(OutputDevice& of, SUMOTime timestep) {
     const SUMOTime begin = string2time(oc.getString("begin"));
     const SUMOTime period = string2time(oc.getString("queue-output.period"));
     if (period > 0 && (timestep - begin) % period != 0) {
+        if (MSGlobals::gUseMesoSim && MSGlobals::gMesoInterpolatePos
+                && (timestep - begin + DELTA_T) % period == 0) {
+            // The next sample needs this step's positions after vehicle events.
+            MSGlobals::gMesoNet->updateMesoPositions();
+        }
         return;
     }
     const double threshold = oc.getFloat("queue-output.speed-threshold");

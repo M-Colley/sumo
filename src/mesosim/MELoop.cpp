@@ -64,18 +64,24 @@ MELoop::~MELoop() {
 
 
 void
-MELoop::simulate(SUMOTime tMax) {
-    if (myInterpolateMesoPos) {
-        MSEdgeControl& ec = MSNet::getInstance()->getEdgeControl();
-        for (const MSEdge* const edge : ec.getEdges()) {
-            // needs to be called every stop because meso position one step t+1 depends on the position computed in step t
-            for (MESegment* segment = MSGlobals::gMesoNet->getSegmentForEdge(*edge);
-                    segment != nullptr; segment = segment->getNextSegment()) {
-                if (segment->getCarNumber() > 0) {
-                    segment->updateMesoPositions();
-                }
+MELoop::updateMesoPositions() {
+    MSEdgeControl& ec = MSNet::getInstance()->getEdgeControl();
+    for (const MSEdge* const edge : ec.getEdges()) {
+        for (MESegment* segment = getSegmentForEdge(*edge);
+                segment != nullptr; segment = segment->getNextSegment()) {
+            if (segment->getCarNumber() > 0) {
+                segment->updateMesoPositions();
             }
         }
+    }
+}
+
+
+void
+MELoop::simulate(SUMOTime tMax) {
+    if (myInterpolateMesoPos) {
+        // Each step's interpolation depends on the preceding step's positions.
+        updateMesoPositions();
     }
     while (!myLeaderCars.empty()) {
         LeaderEvent e = myLeaderCars.top();

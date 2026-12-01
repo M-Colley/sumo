@@ -59,6 +59,9 @@ public:
      */
     void simulate(SUMOTime tMax);
 
+    /// @brief Refresh the interpolated positions of all vehicles in active segments.
+    void updateMesoPositions();
+
     /** @brief Adds the given car to the leading vehicles
      *
      * @param[in] veh the car which became a leading one
