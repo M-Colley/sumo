@@ -2150,11 +2150,33 @@ GNETagPropertiesDatabase::fillAdditionalElements() {
         myTagProperties[currentTag] = new GNETagProperties(currentTag, mySetTagProperties.at(SUMO_TAG_VIEWSETTINGS_ADDITIONALS),
                 GNETagProperties::Type::ADDITIONALELEMENT,
                 GNETagProperties::Property::NOTDRAWABLE | GNETagProperties::Property::NOTSELECTABLE |
-                GNETagProperties::Property::NOPARAMETERS | GNETagProperties::Property::LISTED,
+                GNETagProperties::Property::NOPARAMETERS,
                 GNETagProperties::Over::VIEW,
                 FileBucket::Type::ADDITIONAL,
                 GNETagProperties::Conflicts::NO_CONFLICTS,
                 GUIIcon::ROUTE, GUIGlObjectType::GLO_PREFERENCE, currentTag, TL("Routing preference"));
+
+        new GNEAttributeProperties(myTagProperties[currentTag], SUMO_ATTR_ROUTINGTYPE,
+                                   GNEAttributeProperties::Property::STRING | GNEAttributeProperties::Property::DISCRETE,
+                                   GNEAttributeProperties::Edit::CREATEMODE,
+                                   TL("Routing or edge type from the network"));
+
+        new GNEAttributeProperties(myTagProperties[currentTag], SUMO_ATTR_VCLASSES,
+                                   GNEAttributeProperties::Property::VCLASS | GNEAttributeProperties::Property::LIST |
+                                   GNEAttributeProperties::Property::DEFAULTVALUE,
+                                   GNEAttributeProperties::Edit::CREATEMODE,
+                                   TL("Apply to these vehicle classes"));
+
+        new GNEAttributeProperties(myTagProperties[currentTag], SUMO_ATTR_VTYPES,
+                                   GNEAttributeProperties::Property::STRING | GNEAttributeProperties::Property::DEFAULTVALUE,
+                                   GNEAttributeProperties::Edit::CREATEMODE,
+                                   TL("Apply to these vehicle types"));
+
+        new GNEAttributeProperties(myTagProperties[currentTag], SUMO_ATTR_PRIORITY,
+                                   GNEAttributeProperties::Property::STRING | GNEAttributeProperties::Property::DEFAULTVALUE,
+                                   GNEAttributeProperties::Edit::CREATEMODE,
+                                   TL("Positive routing preference"),
+                                   "1");
     }
     currentTag = SUMO_TAG_VAPORIZER;
     {

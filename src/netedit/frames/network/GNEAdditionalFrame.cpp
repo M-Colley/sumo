@@ -32,12 +32,37 @@
 #include "GNEAdditionalFrame.h"
 
 // ===========================================================================
+// FOX callback mapping
+// ===========================================================================
+
+FXDEFMAP(GNEAdditionalFrame::CreatePreference) createPreferenceMap[] = {
+    FXMAPFUNC(SEL_COMMAND, MID_GNE_CREATE, GNEAdditionalFrame::CreatePreference::onCmdCreate),
+};
+
+FXIMPLEMENT(GNEAdditionalFrame::CreatePreference, FXHorizontalFrame, createPreferenceMap, ARRAYNUMBER(createPreferenceMap))
+
+// ===========================================================================
 // method definitions
 // ===========================================================================
 
 // ---------------------------------------------------------------------------
 // GNEAdditionalFrame::E2MultilaneLegendModule - methods
 // ---------------------------------------------------------------------------
+
+GNEAdditionalFrame::CreatePreference::CreatePreference(GNEAdditionalFrame* frame) :
+    FXHorizontalFrame(frame->getContentFrame(), GUIDesignAuxiliarHorizontalFrame),
+    myFrame(frame) {
+    GUIDesigns::buildFXButton(this, TL("Create preference"), "", "", nullptr, this, MID_GNE_CREATE, GUIDesignButton);
+    hide();
+}
+
+
+long
+GNEAdditionalFrame::CreatePreference::onCmdCreate(FXObject*, FXSelector, void*) {
+    myFrame->createPreference();
+    return 1;
+}
+
 
 GNEAdditionalFrame::E2MultilaneLegendModule::E2MultilaneLegendModule(GNEFrame* frameParent) :
     GNEGroupBoxModule(frameParent, TL("Legend")) {
@@ -138,6 +163,7 @@ GNEAdditionalFrame::GNEAdditionalFrame(GNEViewParent* viewParent, GNEViewNet* vi
 
     // Create additional parameters
     myAdditionalAttributesEditor = new GNEAttributesEditor(this, GNEAttributesEditorType::EditorType::CREATOR);
+    myCreatePreference = new CreatePreference(this);
 
     // Create selector parent
     mySelectorAdditionalParent = new GNESelectorParent(this);
@@ -184,6 +210,9 @@ GNEAdditionalFrame::addAdditional(const GNEViewNetHelper::ViewObjectsSelector& v
     }
     // obtain tagproperty (only for improve code legibility)
     const auto& tagProperties = myAdditionalTagSelector->getCurrentTemplateAC()->getTagProperty();
+    if (tagProperties->getTag() == SUMO_TAG_PREFERENCE) {
+        return false;
+    }
     // check if toggle selection
     if ((viewObjects.getAttributeCarrierFront() == viewObjects.getLaneFront()) &&
             (myViewObjetsSelector->toggleSelectedLane(viewObjects.getLaneFront()))) {
@@ -278,7 +307,14 @@ GNEAdditionalFrame::getViewObjetsSelector() const {
 bool
 GNEAdditionalFrame::createPath(const bool /* useLastRoute */) {
     // obtain tagproperty (only for improve code legibility)
-    const auto tagProperty = myAdditionalTagSelector->getCurrentTemplateAC()->getTagProperty();
+    const auto templateAC = myAdditionalTagSelector->getCurrentTemplateAC();
+    if (templateAC == nullptr) {
+        return false;
+    }
+    const auto tagProperty = templateAC->getTagProperty();
+    if (tagProperty->getTag() == SUMO_TAG_PREFERENCE) {
+        return createPreference();
+    }
     // first check that current tag is valid (currently only for E2 multilane detectors)
     if (tagProperty->getTag() == GNE_TAG_MULTI_LANE_AREA_DETECTOR) {
         // now check number of lanes
@@ -322,7 +358,11 @@ void
 GNEAdditionalFrame::tagSelected() {
     // get template AC
     const auto templateAC = myAdditionalTagSelector->getCurrentTemplateAC();
+    myCreatePreference->hide();
     if (templateAC) {
+        if (templateAC->getTagProperty()->getTag() == SUMO_TAG_PREFERENCE) {
+            myCreatePreference->show();
+        }
         // show parameters
         myAdditionalAttributesEditor->showAttributesEditor(templateAC, true);
         // Show myAdditionalFrameParent if we're adding an slave element
@@ -365,6 +405,56 @@ GNEAdditionalFrame::tagSelected() {
         myHelpCreationModule->hideHelpCreationModule();
         myE2MultilaneLegendModule->hideE2MultilaneLegend();
     }
+}
+
+
+bool
+GNEAdditionalFrame::createPreference() {
+    if (!myAdditionalAttributesEditor->checkAttributes(true)) {
+        return false;
+    }
+    CommonXMLStructure::SumoBaseObject attributes(nullptr);
+    if (myAdditionalAttributesEditor->fillSumoBaseObject(&attributes) != SUMO_ATTR_NOTHING) {
+        return false;
+    }
+    const auto templateAC = myAdditionalTagSelector->getCurrentTemplateAC();
+    if (!attributes.hasStringAttribute(SUMO_ATTR_ROUTINGTYPE)) {
+        return false;
+    }
+    const auto& routingType = attributes.getStringAttribute(SUMO_ATTR_ROUTINGTYPE);
+    if (!templateAC->isValid(SUMO_ATTR_ROUTINGTYPE, routingType)) {
+        myViewNet->setStatusBarText(TL("Select a routing or edge type from the network."));
+        return false;
+    }
+
+    const auto& priority = attributes.getStringAttribute(SUMO_ATTR_PRIORITY);
+    if (!templateAC->isValid(SUMO_ATTR_PRIORITY, priority)) {
+        myViewNet->setStatusBarText(TL("Enter a positive priority."));
+        return false;
+    }
+
+    CommonXMLStructure::SumoBaseObject preference(nullptr);
+    preference.setTag(SUMO_TAG_PREFERENCE);
+    preference.addStringAttribute(SUMO_ATTR_ROUTINGTYPE, routingType);
+    preference.addStringAttribute(SUMO_ATTR_PRIORITY, priority);
+    const auto& classes = attributes.getStringListAttribute(SUMO_ATTR_VCLASSES);
+    if (!classes.empty()) {
+        const std::string value = joinToString(classes, " ");
+        if (!templateAC->isValid(SUMO_ATTR_VCLASSES, value)) {
+            myViewNet->setStatusBarText(TL("Enter valid vehicle classes."));
+            return false;
+        }
+        preference.addStringAttribute(SUMO_ATTR_VCLASSES, value == "all" ? getVehicleClassNames(SVCAll, true) : value);
+    }
+    const auto& types = attributes.getStringAttribute(SUMO_ATTR_VTYPES);
+    if (!types.empty()) {
+        preference.addStringAttribute(SUMO_ATTR_VTYPES, types);
+    }
+
+    const auto net = myViewNet->getNet();
+    GNEAdditionalHandler handler(net, templateAC->getFileBucket(), net->getGNEApplicationWindow()->isUndoRedoAllowed());
+    handler.parseSumoBaseObject(&preference);
+    return !handler.isErrorCreatingElement();
 }
 
 

@@ -20,6 +20,10 @@
 #include <config.h>
 
 #include <atomic>
+#include <cmath>
+
+#include <netedit/GNENet.h>
+#include <netedit/elements/network/GNEEdge.h>
 
 #include <utils/iodevices/OutputDevice.h>
 
@@ -39,6 +43,11 @@ nextPreferenceID() {
 }
 
 
+GNEPreference::GNEPreference(GNENet* net) :
+    GNEAdditional(net, SUMO_TAG_PREFERENCE) {
+}
+
+
 GNEPreference::GNEPreference(GNENet* net, FileBucket* fileBucket, const std::string& routingType,
                              const std::string& priority, std::optional<std::string> vehicleClasses,
                              std::optional<std::string> vehicleTypes) :
@@ -47,6 +56,19 @@ GNEPreference::GNEPreference(GNENet* net, FileBucket* fileBucket, const std::str
     myPriority(priority),
     myVehicleClasses(std::move(vehicleClasses)),
     myVehicleTypes(std::move(vehicleTypes)) {
+}
+
+
+std::set<std::string>
+GNEPreference::getRoutingTypes(const GNENet* net) {
+    std::set<std::string> types;
+    for (const auto& edge : net->getAttributeCarriers()->getEdges()) {
+        const auto* nbEdge = edge.second->getNBEdge();
+        types.insert(nbEdge->getRoutingType());
+        types.insert(nbEdge->getTypeID());
+    }
+    types.erase("");
+    return types;
 }
 
 
@@ -153,10 +175,20 @@ GNEPreference::getHierarchyName() const {
 
 std::string
 GNEPreference::getAttribute(SumoXMLAttr key) const {
-    if (key == SUMO_ATTR_ID) {
-        return getMicrosimID();
+    switch (key) {
+        case SUMO_ATTR_ID:
+            return getMicrosimID();
+        case SUMO_ATTR_ROUTINGTYPE:
+            return myRoutingType;
+        case SUMO_ATTR_PRIORITY:
+            return myPriority;
+        case SUMO_ATTR_VCLASSES:
+            return myVehicleClasses.value_or("");
+        case SUMO_ATTR_VTYPES:
+            return myVehicleTypes.value_or("");
+        default:
+            return getCommonAttribute(key);
     }
-    return getCommonAttribute(key);
 }
 
 
@@ -188,11 +220,42 @@ GNEPreference::setAttribute(SumoXMLAttr key, const std::string& value, GNEUndoLi
 
 bool
 GNEPreference::isValid(SumoXMLAttr key, const std::string& value) {
-    return isCommonAttributeValid(key, value);
+    switch (key) {
+        case SUMO_ATTR_ROUTINGTYPE:
+            return getRoutingTypes(myNet).count(value) != 0;
+        case SUMO_ATTR_PRIORITY:
+            if (canParse<double>(value)) {
+                const double priority = parse<double>(value);
+                return std::isfinite(priority) && priority > 0;
+            }
+            return false;
+        case SUMO_ATTR_VCLASSES:
+            return canParseVehicleClasses(value);
+        case SUMO_ATTR_VTYPES:
+            return true;
+        default:
+            return isCommonAttributeValid(key, value);
+    }
 }
 
 
 void
 GNEPreference::setAttribute(SumoXMLAttr key, const std::string& value) {
-    setCommonAttribute(key, value);
+    switch (key) {
+        case SUMO_ATTR_ROUTINGTYPE:
+            myRoutingType = value;
+            break;
+        case SUMO_ATTR_PRIORITY:
+            myPriority = value;
+            break;
+        case SUMO_ATTR_VCLASSES:
+            myVehicleClasses = value;
+            break;
+        case SUMO_ATTR_VTYPES:
+            myVehicleTypes = value;
+            break;
+        default:
+            setCommonAttribute(key, value);
+            break;
+    }
 }
