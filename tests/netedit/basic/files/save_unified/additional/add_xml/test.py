@@ -34,7 +34,23 @@ netedit.changeElement("additionalFrame", "busStop")
 # create busStop in mode "Reference Left"
 netedit.leftClick(referencePosition, netedit.positions.elements.edge0)
 
-# open network
+# Assign an edge type so the routing preference can select it.
+netedit.changeMode("inspect")
+netedit.leftClick(referencePosition, netedit.positions.elements.edge0)
+netedit.modifyAttribute(netedit.attrs.edge.inspect.type, "priorityRoad")
+
+# Create a routing preference without placing an object on the map.
+netedit.changeMode("additional")
+netedit.changeElement("additionalFrame", "preference")
+netedit.modifyVClassDialog_DisallowAll(netedit.attrs.preference.create.vClassesButton, netedit.attrs.dialog.allowVClass.passenger)
+netedit.modifyAttribute(netedit.attrs.preference.create.vTypes, "blue")
+netedit.modifyAttribute(netedit.attrs.preference.create.priority, "0.0000000001")
+netedit.modifyBoolAttribute(netedit.attrs.preference.create.createButton)
+
+# A zero priority must leave the file unchanged.
+netedit.modifyAttribute(netedit.attrs.preference.create.priority, "0")
+netedit.modifyBoolAttribute(netedit.attrs.preference.create.createButton)
+
 netedit.saveUnifiedFileAs(referencePosition, "additional", "add.xml", 0)
 
 # Check undo redo

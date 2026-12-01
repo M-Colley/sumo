@@ -2249,6 +2249,10 @@ netedit.attrs.poly.inspectSelection.parameters 15
 netedit.attrs.poly.inspectSelection.parametersButton 16
 netedit.attrs.poly.inspectSelection.reset 23
 netedit.attrs.poly.inspectSelection.type 8
+netedit.attrs.preference.create.createButton 16
+netedit.attrs.preference.create.priority 10
+netedit.attrs.preference.create.vClassesButton 7
+netedit.attrs.preference.create.vTypes 9
 netedit.attrs.ride.busStop.busStop.create.arrivalPos 8
 netedit.attrs.ride.busStop.busStop.create.group 10
 netedit.attrs.ride.busStop.busStop.create.lines 9
