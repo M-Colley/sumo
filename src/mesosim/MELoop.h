@@ -125,13 +125,9 @@ private:
      */
     void checkCar(MEVehicle* veh);
 
-    /** @brief Retrieve next segment
+    /** @brief Retrieve the first segment on the next route edge
      *
-     * If the segment is not the last on the current edge, its successor is returned.
-     *  Otherwise, the first segment of the edge at which the vehicle continues
-     *  his journey is returned.
-     *
-     * @param[in] s The segment the vehicle is currently at
+     * @param[in] s The final segment of the current edge, or null while teleporting
      * @param[in] v The vehicle to get the next segment for
      * @return The vehicle's next segment
      * @todo Recheck the "quick and dirty" stuff (@see MESegment::saveState, @see MESegment::loadState)

@@ -216,8 +216,14 @@ void
 MELoop::checkCar(MEVehicle* veh) {
     const SUMOTime leaveTime = veh->getEventTime();
     MESegment* const onSegment = veh->getSegment();
-    MESegment* const toSegment = veh->getQueIndex() == MESegment::PARKING_QUEUE ? onSegment : nextSegment(onSegment, veh);
-    const bool teleporting = (onSegment == nullptr); // is the vehicle currently teleporting?
+    const bool teleporting = onSegment == nullptr;
+    MESegment* toSegment = onSegment;
+    if (veh->getQueIndex() != MESegment::PARKING_QUEUE) {
+        toSegment = teleporting ? nullptr : onSegment->getNextSegment();
+        if (toSegment == nullptr) {
+            toSegment = nextSegment(onSegment, veh);
+        }
+    }
     // @note reason is only evaluated if toSegment == nullptr
     const SUMOTime nextEntry = changeSegment(veh, leaveTime, toSegment, MSMoveReminder::NOTIFICATION_ARRIVED, teleporting);
     if (nextEntry == leaveTime) {
@@ -360,14 +366,7 @@ MELoop::vaporizeCar(MEVehicle* v, MSMoveReminder::Notification reason) {
 
 MESegment*
 MELoop::nextSegment(MESegment* s, MEVehicle* v) {
-    if (s != nullptr) { // vehicle is not teleporting
-        MESegment* next = s->getNextSegment();
-        if (next != nullptr) {
-            // ok, the street continues
-            return next;
-        }
-    }
-    // we have to check the next edge in the vehicle's route
+    assert(s == nullptr || s->getNextSegment() == nullptr);
     const MSEdge* nextEdge = v->succEdge(1);
     if (nextEdge == nullptr) {
         // end of route
