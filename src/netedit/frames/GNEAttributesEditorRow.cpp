@@ -20,6 +20,7 @@
 
 #include <netedit/dialogs/GNEVClassesDialog.h>
 #include <netedit/dialogs/GNEColorDialog.h>
+#include <netedit/elements/additional/GNEPreference.h>
 #include <netedit/frames/common/GNEInspectorFrame.h>
 #include <netedit/GNEApplicationWindow.h>
 #include <netedit/GNEInternalTest.h>
@@ -842,6 +843,11 @@ GNEAttributesEditorRow::showValueComboBox(const GNEAttributeProperties* attrProp
             }
             for (const auto& sortedType : sortedTypes) {
                 myValueComboBox->appendIconItem(sortedType.first.c_str(), sortedType.second->getACIcon());
+            }
+        } else if (attrProperty->getAttr() == SUMO_ATTR_ROUTINGTYPE &&
+                   attrProperty->getTagPropertyParent()->getTag() == SUMO_TAG_PREFERENCE) {
+            for (const auto& type : GNEPreference::getRoutingTypes(myAttributeTable->myFrameParent->getViewNet()->getNet())) {
+                myValueComboBox->appendIconItem(type.c_str());
             }
         } else if (attrProperty->getAttr() == SUMO_ATTR_ICON) {
             // add all POIIcons with their icons
