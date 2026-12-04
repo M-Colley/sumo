@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<!-- generated on 2026-12-04 23:03:06.212790 by netdumpdiff.py
+   -1 input_data.xml
+   -2 input_edgedata.xml
+   -o edgedata.xml
+-->
+
+<netstats>
+   <interval begin="0.00" end="1.50">
+      <edge id="a&amp;b" speed="8.0" entered="3.0"/>
+      <edge id="b" speed="-4.0" entered="2.0"/>
+   </interval>
+   <interval begin="1.50" end="3.00">
+   </interval>
+</netstats>

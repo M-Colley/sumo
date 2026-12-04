@@ -1,0 +1,2 @@
+speed: count 2, min -4.00 (b), max 8.00 (a&b), mean 2.00, Q1 -4.00, median 8.00, Q3 8.00, mean_abs 6.00, median_abs 8.00
+entered: count 2, min -8.00 (a&b), max -4.00 (b), mean -6.00, Q1 -8.00, median -4.00, Q3 -4.00, mean_abs 6.00, median_abs 8.00

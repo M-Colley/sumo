@@ -1,0 +1,8 @@
+<meandata>
+    <interval begin="0" end="1.5" id="first@input_data.xml - second@input_edgedata.xml">
+        <edge id="b" speed="-4.0" entered="-4.0"/>
+        <edge id="a&amp;b" speed="8.0" entered="-8.0"/>
+    </interval>
+    <interval begin="1.5" end="3" id="first@input_data.xml - second@input_edgedata.xml">
+    </interval>
+</meandata>
