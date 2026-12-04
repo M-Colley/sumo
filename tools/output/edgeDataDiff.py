@@ -23,6 +23,7 @@ import os
 import sys
 from collections import defaultdict
 import math
+from xml.sax.saxutils import quoteattr
 sys.path.append(os.path.join(os.path.dirname(__file__), '..'))
 from sumolib.xml import parse  # noqa
 from sumolib.miscutils import Statistics, geh, short_names, parseTime  # noqa
@@ -83,20 +84,17 @@ def write_diff(options):
                 unmatched_new.append(time)
                 continue
             del oldIntervals[time]
-            f.write('    <interval begin="%s" end="%s" id="%s@%s - %s@%s">\n' %
-                    (interval_old.begin, interval_old.end,
-                        interval_new.id, options.new,
-                        interval_old.id, options.orig))
+            interval_id = "%s@%s - %s@%s" % (interval_new.id, options.new, interval_old.id, options.orig)
+            f.write('    <interval begin="%s" end="%s" id=%s>\n' %
+                    (interval_old.begin, interval_old.end, quoteattr(interval_id)))
             interval_new_edges = dict([(e.id, e) for e in interval_new.edge]) if interval_new.edge else {}
             hourFraction = getHourFraction(options, *time)
-            if interval_old.edge is None:
-                continue
-            for edge_old in interval_old.edge:
+            for edge_old in interval_old.edge or []:
                 edge_new = interval_new_edges.get(edge_old.id, None)
                 if edge_new is None:
                     continue
                 assert edge_old.id == edge_new.id
-                f.write('        <edge id="%s"' % edge_old.id)
+                f.write('        <edge id=%s' % quoteattr(edge_old.id))
                 if not options.attributes:
                     attrList = zip(edge_old._fields, edge_old._fields)
                 for attr, attr2 in attrList:

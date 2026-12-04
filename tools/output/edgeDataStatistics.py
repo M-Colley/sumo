@@ -26,6 +26,7 @@ import os
 import sys
 from collections import defaultdict
 import optparse
+from xml.sax.saxutils import quoteattr
 sys.path.append(os.path.join(os.path.dirname(sys.argv[0]), '..'))
 from sumolib.output import parse  # noqa
 from sumolib.miscutils import Statistics  # noqa
@@ -39,6 +40,8 @@ def get_options(args=None):
     optParser = optparse.OptionParser()
     optParser.add_option("--attributes-list", type='string', action='callback', callback=mylist_callback,
                          help="if given, calculate statistic values only for the given attributes")
+    optParser.add_option("--mean-only", action="store_true", default=False,
+                         help="write only the arithmetic means using the original attribute names")
 #    optParser.add_option("--geh", action="store_true",
 #                         default=False, help="write geh value instead of absolute differences")
 #    optParser.add_option("--undefined", type="float", default=-1001,
@@ -75,12 +78,12 @@ def write_stats(options):
             edges = dict()    # set of (edge.id, edge)
             all_edges = list()    # list of dicts, with one dict for each file
             for interval in interval_all:
-                my_edges = dict([(e.id, e) for e in interval.edge])
+                my_edges = {e.id: e for e in interval.edge or []}
                 edges.update(my_edges)
                 all_edges.append(my_edges)
 #            interval_new_edges = dict([(e.id, e) for e in interval_new.edge]) => "edges"
             for id, edge in edges.items():
-                f.write('        <edge id="%s"' % id)
+                f.write('        <edge id=%s' % quoteattr(id))
                 stats = defaultdict(Statistics)    # separate stats for each edge
                 for attr in edge._fields:
                     if attr == 'id':
@@ -97,6 +100,10 @@ def write_stats(options):
                                 stats[attr].add(val, id)
                             except Exception:
                                 pass
+                        if options.mean_only:
+                            if stats[attr].count():
+                                f.write(' %s="%s"' % (attr, stats[attr].avg()))
+                            continue
                         mean, std = stats[attr].meanAndStdDev()
                         median = stats[attr].median()
                         q1, median, q3 = stats[attr].quartiles()

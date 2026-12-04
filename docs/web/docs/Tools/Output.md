@@ -172,17 +172,19 @@ get details about additional options.
 
 ## netdumpdiff.py
 
-Script creating a diff of two netdump files.
-
-Execute the *netdumpdiff.py* script with *--help* option to get details
-about usage and available options.
+This legacy command subtracts the second dump from the first. Use `-e entered,left` to copy these attributes from the first dump while subtracting the other numeric attributes. The output retains the original attribute names and uses a `netstats` root. To write ordinary differences to a `meandata` file, run `edgeDataDiff.py --no-statistics second.xml first.xml diff.xml`. See [edgeDataDiff.py](#edgedatadiffpy).
 
 ## netdumpmean.py
 
-Script calculating the mean values from two netdump files.
+This legacy command accepts the same `-1`, `-2`, `-o` and `-e` options as netdumpdiff.py. It writes the arithmetic mean for each numeric edge attribute and copies excluded attributes from the first dump. For two or more input files, use [edgeDataStatistics.py](#edgedatastatisticspy) with `--mean-only`.
 
-Execute the *netdumpmean.py* script with *--help* option to get details
-about usage and available options.
+## edgeDataStatistics.py
+
+This tool computes per-edge statistics across input files with corresponding intervals in the same order. By default the output includes attributes such as `mean_speed` and `std_speed`. Use `--mean-only` to write the arithmetic means under their original names. For example, the following command produces a `speed` attribute that can be read by other edge-data tools.
+
+```sh
+python edgeDataStatistics.py --mean-only --attributes-list speed morning.xml,evening.xml mean.xml
+```
 
 ## timingStats.py
 

@@ -16,112 +16,72 @@
 # @author  Michael Behrisch
 # @date    2007-10-25
 
-"""
-
-This script reads two network dumps
- and subtracts the values of the second
- from the first writing the results
- into the output file
-"""
-from __future__ import absolute_import
-from __future__ import print_function
-from optparse import OptionParser
-from xml.sax import make_parser, handler
+"""Compare numeric edge attributes while retaining the input attribute names."""
 from datetime import datetime
+from decimal import Decimal
+from io import StringIO
+from operator import sub
+from optparse import OptionParser
+from xml.etree import ElementTree
+from xml.sax.saxutils import quoteattr
 
 
-class WeightsReader(handler.ContentHandler):
-
-    """Reads the dump file"""
-
-    def __init__(self):
-        self._id = ''
-        self._edgeValues = {}
-        self._intervalBegins = []
-        self._intervalEnds = []
-
-    def startElement(self, name, attrs):
-        if name == 'interval':
-            self._beginTime = int(attrs['begin'])
-            self._intervalBegins.append(self._beginTime)
-            self._intervalEnds.append(int(attrs['end']))
-            self._edgeValues[self._beginTime] = {}
-        if name == 'edge':
-            self._id = attrs['id']
-            self._edgeValues[self._beginTime][self._id] = {}
-            for attr in attrs.getQNames():
-                if attr != "id":
-                    self._edgeValues[self._beginTime][
-                        self._id][attr] = float(attrs[attr])
-
-    def sub(self, weights, exclude):
-        for t in self._edgeValues:
-            for e in self._edgeValues[t]:
-                for a in self._edgeValues[t][e]:
-                    if a not in exclude:
-                        self._edgeValues[t][e][a] = self._edgeValues[
-                            t][e][a] - weights._edgeValues[t][e][a]
-
-    def write(self, options):
-        fd = open(options.output, "w")
-        fd.write("<?xml version=\"1.0\"?>\n\n")
-        fd.write("<!-- generated on %s by netdumpdiv.py \n" % datetime.now())
-        fd.write("   -1 %s\n" % options.dump1)
-        fd.write("   -2 %s\n" % options.dump2)
-        fd.write("   -o %s\n" % options.output)
-        fd.write("-->\n\n")
-        fd.write("<netstats>\n")
-        for i in range(0, len(self._intervalBegins)):
-            fd.write("   <interval begin=\"%s\" end=\"%s\">\n" %
-                     (self._intervalBegins[i], self._intervalEnds[i]))
-            t = self._intervalBegins[i]
-            for e in self._edgeValues[t]:
-                fd.write("      <edge id=\"%s\"" % e)
-                for a in self._edgeValues[t][e]:
-                    fd.write(" %s=\"%s\"" % (a, self._edgeValues[t][e][a]))
-                fd.write("/>\n")
-            fd.write("   </interval>\n")
-        fd.write("</netstats>\n")
+def read_intervals(path):
+    with open(path, "rb") as source:
+        for _, interval in ElementTree.iterparse(source):
+            if interval.tag == "interval":
+                yield interval
+                interval.clear()
 
 
-# initialise
-optParser = OptionParser()
-optParser.add_option("-v", "--verbose", action="store_true", dest="verbose",
-                     default=False, help="tell me what you are doing")
-# i/o
-optParser.add_option("-1", "--dump1", dest="dump1",
-                     help="First dump (mandatory)", metavar="FILE")
-optParser.add_option("-2", "--dump2", dest="dump2",
-                     help="Second  dump (mandatory)", metavar="FILE")
-optParser.add_option("-o", "--output", dest="output",
-                     help="Name for the output", metavar="FILE")
-optParser.add_option("-e", "--exclude", dest="exclude",
-                     help="Exclude these values from being changed (stay as in 1)", metavar="FILE")
-# parse options
-(options, args) = optParser.parse_args()
+def main(operation, label):
+    parser = OptionParser()
+    parser.add_option("-1", "--dump1", help="First dump (mandatory)", metavar="FILE")
+    parser.add_option("-2", "--dump2", help="Second dump (mandatory)", metavar="FILE")
+    parser.add_option("-o", "--output", help="Name for the output", metavar="FILE")
+    parser.add_option("-e", "--exclude", help="Attributes to copy unchanged from the first dump")
+    parser.add_option("-v", "--verbose", action="store_true", help="tell me what you are doing")
+    options, _ = parser.parse_args()
+    if not (options.dump1 and options.dump2 and options.output):
+        parser.error("Options --dump1, --dump2 and --output are required")
+    excluded = set(options.exclude.split(",")) if options.exclude else set()
+
+    if options.verbose:
+        print("Reading dump2...")
+    reference = {}
+    for interval in read_intervals(options.dump2):
+        begin = Decimal(interval.attrib["begin"])
+        reference[begin] = {edge.attrib["id"]: edge.attrib for edge in interval.findall("edge")}
+    if options.verbose:
+        print("Reading dump1...")
+        print("Computing %s..." % label)
+    with StringIO() as output:
+        output.write('<?xml version="1.0" encoding="UTF-8"?>\n\n')
+        filenames = "   -1 %s\n   -2 %s\n   -o %s\n" % (options.dump1, options.dump2, options.output)
+        output.write("<!-- generated on %s by netdump%s.py\n%s-->\n\n" %
+                     (datetime.now(), label, filenames.replace("--", "-&#45;")))
+        output.write("<netstats>\n")
+        for interval in read_intervals(options.dump1):
+            begin = interval.attrib["begin"]
+            others = reference[Decimal(begin)]
+            output.write('   <interval begin=%s end=%s>\n' % (quoteattr(begin), quoteattr(interval.attrib["end"])))
+            for edge in interval.findall("edge"):
+                edge_id = edge.attrib["id"]
+                output.write("      <edge id=%s" % quoteattr(edge_id))
+                for attr, raw in edge.attrib.items():
+                    if attr != "id":
+                        value = float(raw)
+                        if attr not in excluded:
+                            value = operation(value, float(others[edge_id][attr]))
+                        output.write(' %s="%s"' % (attr, value))
+                output.write("/>\n")
+            output.write("   </interval>\n")
+        output.write("</netstats>\n")
+        if options.verbose:
+            print("Writing...")
+        with open(options.output, "w", encoding="utf-8") as destination:
+            destination.write(output.getvalue())
 
 
-parser = make_parser()
-# read dump1
-if options.verbose:
-    print("Reading dump1...")
-weights1 = WeightsReader()
-parser.setContentHandler(weights1)
-parser.parse(options.dump1)
-# read dump2
-if options.verbose:
-    print("Reading dump2...")
-weights2 = WeightsReader()
-parser.setContentHandler(weights2)
-parser.parse(options.dump2)
-# process
-if options.verbose:
-    print("Computing diff...")
-exclude = []
-if options.exclude:
-    exclude = options.exclude.split(",")
-weights1.sub(weights2, exclude)
-# save
-if options.verbose:
-    print("Writing...")
-weights1.write(options)
+if __name__ == "__main__":
+    main(sub, "diff")
