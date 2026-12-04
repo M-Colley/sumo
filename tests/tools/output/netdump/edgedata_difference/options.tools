@@ -1,0 +1,1 @@
+--no-statistics input_edgedata.xml input_data.xml edgedata.xml tools/output/edgeDataDiff.py

@@ -1,0 +1,1 @@
+-1 input_data.xml -2 input_edgedata.xml -o edgedata.xml -e entered tools/output/netdumpmean.py

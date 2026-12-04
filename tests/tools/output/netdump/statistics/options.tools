@@ -1,0 +1,1 @@
+--attributes-list speed input_data.xml,input_edgedata.xml edgedata.xml tools/output/edgeDataStatistics.py

@@ -1,0 +1,7 @@
+<meandata>
+    <interval begin="0.00" end="1.50" id="first">
+        <edge id="a&amp;b" speed="14" entered="3"/>
+        <edge id="b" speed="5" entered="2"/>
+    </interval>
+    <interval begin="1.50" end="3.00" id="first"/>
+</meandata>
