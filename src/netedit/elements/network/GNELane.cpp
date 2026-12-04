@@ -49,7 +49,10 @@
 // ===========================================================================
 
 // Object implementation
-FXIMPLEMENT(GNELane, FXDelegator, 0, 0)
+FXDEFMAP(GNELane) GNELaneMap[] = {
+    FXMAPFUNC(SEL_COMMAND, MID_CHOOSEN_INVERT, GNELane::onCmdSwapSelection)
+};
+FXIMPLEMENT(GNELane, FXDelegator, GNELaneMap, ARRAYNUMBER(GNELaneMap))
 
 // ===========================================================================
 // method definitions
@@ -538,6 +541,7 @@ GNELane::getPopUpMenu(GUIMainWindow& app, GUISUMOAbstractView& parent) {
     }
     // stop if we're in data mode
     if (myNet->getViewNet()->getEditModes().isCurrentSupermodeDemand()) {
+        buildSwapSelectionEntry(ret);
         return ret;
     }
     // add separator
@@ -615,7 +619,33 @@ GNELane::getPopUpMenu(GUIMainWindow& app, GUISUMOAbstractView& parent) {
             GUIDesigns::buildFXMenuCommand(ret, TL("Angle: ") + toString((GeomHelper::naviDegree(angle))), nullptr, nullptr, 0);
         }
     }
+    buildSwapSelectionEntry(ret);
     return ret;
+}
+
+
+long
+GNELane::onCmdSwapSelection(FXObject*, FXSelector, void*) {
+    auto* edge = getParentEdge();
+    if (isAttributeCarrierSelected() && !edge->isAttributeCarrierSelected()) {
+        unselectAttributeCarrier();
+        edge->selectAttributeCarrier();
+    } else if (edge->isAttributeCarrierSelected() && !isAttributeCarrierSelected()) {
+        edge->unselectAttributeCarrier();
+        selectAttributeCarrier();
+    }
+    return 1;
+}
+
+
+void
+GNELane::buildSwapSelectionEntry(GUIGLObjectPopupMenu* menu) {
+    if (isAttributeCarrierSelected() != getParentEdge()->isAttributeCarrierSelected()) {
+        new FXMenuSeparator(menu);
+        GUIDesigns::buildFXMenuCommand(menu, isAttributeCarrierSelected() ?
+                                       TL("Move selection to parent edge") : TL("Move selection to this lane"),
+                                       GUIIconSubSys::getIcon(GUIIcon::MODESELECT), this, MID_CHOOSEN_INVERT);
+    }
 }
 
 

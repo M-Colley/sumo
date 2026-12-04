@@ -230,6 +230,9 @@ public:
      */
     GUIGLObjectPopupMenu* getPopUpMenu(GUIMainWindow& app, GUISUMOAbstractView& parent) override;
 
+    /// @brief Transfer the current selection between this lane and its parent edge
+    long onCmdSwapSelection(FXObject*, FXSelector, void*);
+
     /// @brief multiplexes message to two targets
     long onDefault(FXObject*, FXSelector, void*) override;
 
@@ -445,6 +448,9 @@ private:
 
     /// @brief build edge operations contextual menu
     void buildEdgeOperations(GUISUMOAbstractView& parent, GUIGLObjectPopupMenu* ret);
+
+    /// @brief Add the selection transfer command when either the edge or the lane is selected
+    void buildSwapSelectionEntry(GUIGLObjectPopupMenu* menu);
 
     /// @brief build lane operations contextual menu
     void buildLaneOperations(GUISUMOAbstractView& parent, GUIGLObjectPopupMenu* ret);
