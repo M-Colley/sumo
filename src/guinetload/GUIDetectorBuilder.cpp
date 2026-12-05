@@ -34,7 +34,6 @@
 #include "GUIDetectorBuilder.h"
 
 #include <mesogui/GUIMEInductLoop.h>
-#include <mesosim/MELoop.h>
 
 
 // ===========================================================================
@@ -54,7 +53,7 @@ GUIDetectorBuilder::createInductLoop(const std::string& id,
                                      const std::string& nextEdges,
                                      int detectPersons, bool show, bool forceMicro) {
     if (MSGlobals::gUseMesoSim && !forceMicro) {
-        return new GUIMEInductLoop(id, MSGlobals::gMesoNet->getSegmentForEdge(lane->getEdge(), pos), pos, name, vTypes, nextEdges, detectPersons, show);
+        return new GUIMEInductLoop(id, *lane, pos, name, vTypes, nextEdges, detectPersons, show);
     } else {
         return new GUIInductLoop(id, lane, pos, length, name, vTypes, nextEdges, detectPersons, show);
     }

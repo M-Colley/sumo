@@ -34,6 +34,7 @@
 // class declarations
 // ===========================================================================
 class MESegment;
+class MSLane;
 
 // ===========================================================================
 // class definitions
@@ -45,7 +46,7 @@ class MESegment;
 class MEInductLoop : public MSDetectorFileOutput {
 public:
     MEInductLoop(const std::string& id,
-                 MESegment* s,
+                 const MSLane& lane,
                  double positionInMeters,
                  const std::string name, const std::string& vTypes,
                  const std::string& nextEdges,
@@ -95,6 +96,12 @@ public:
 protected:
     /// @brief name
     const std::string myName;
+
+    /// @brief Configured lane used by the lane-queue model
+    const MSLane& myLane;
+
+    /// @brief Index of the observed queue or -1 for a whole segment
+    const int myQueueIndex;
 
     /// @brief mesoscopic edge segment the loop lies on
     MESegment* const mySegment;

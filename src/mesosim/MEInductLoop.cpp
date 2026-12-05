@@ -32,6 +32,10 @@
 #include <utils/common/WrappingCommand.h>
 #include <utils/common/ToString.h>
 #include <microsim/MSEdge.h>
+#include <microsim/MSGlobals.h>
+#include <microsim/MSLane.h>
+#include <mesosim/MELoop.h>
+#include <utils/options/OptionsCont.h>
 #include <microsim/MSEventControl.h>
 #include <mesosim/MESegment.h>
 #include <utils/common/MsgHandler.h>
@@ -43,18 +47,20 @@
 // method definitions
 // ===========================================================================
 MEInductLoop::MEInductLoop(const std::string& id,
-                           MESegment* s,
+                           const MSLane& lane,
                            double positionInMeters,
                            const std::string name, const std::string& vTypes,
                            const std::string& nextEdges,
                            int detectPersons) :
     MSDetectorFileOutput(id, vTypes, nextEdges, detectPersons),
     myName(name),
-    mySegment(s),
+    myLane(lane),
+    myQueueIndex(OptionsCont::getOptions().getBool("meso-lane-queue") ? lane.getIndex() : -1),
+    mySegment(MSGlobals::gMesoNet->getSegmentForEdge(lane.getEdge(), positionInMeters)),
     myPosition(positionInMeters),
     myMeanData(nullptr, mySegment->getLength(), false, nullptr) {
     myMeanData.setDescription("inductionLoop_" + id);
-    s->addDetector(&myMeanData);
+    mySegment->addDetector(&myMeanData, myQueueIndex);
 }
 
 
@@ -64,10 +70,12 @@ MEInductLoop::~MEInductLoop() {}
 void
 MEInductLoop::writeXMLOutput(OutputDevice& dev,
                              SUMOTime startTime, SUMOTime stopTime) {
-    mySegment->prepareDetectorForWriting(myMeanData);
+    mySegment->prepareDetectorForWriting(myMeanData, myQueueIndex);
     dev.openTag(SUMO_TAG_INTERVAL).writeAttr(SUMO_ATTR_BEGIN, time2string(startTime)).writeAttr(SUMO_ATTR_END, time2string(stopTime));
     dev.writeAttr(SUMO_ATTR_ID, StringUtils::escapeXML(myID)).writeAttr("sampledSeconds", myMeanData.getSamples());
-    myMeanData.write(dev, 0, stopTime - startTime, (int)mySegment->getEdge().getLanes().size(), mySegment->getEdge().getSpeedLimit(), -1.0);
+    const int numLanes = myQueueIndex < 0 ? (int)getEdge().getLanes().size() : 1;
+    const double speedLimit = myQueueIndex < 0 ? getEdge().getSpeedLimit() : myLane.getSpeedLimit();
+    myMeanData.write(dev, 0, stopTime - startTime, numLanes, speedLimit, -1.0);
     myMeanData.reset();
 }
 
