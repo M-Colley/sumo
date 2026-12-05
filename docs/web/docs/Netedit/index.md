@@ -52,7 +52,7 @@ The entire list of shortcuts can be found [here](shortcuts.md):
 | Save network as             | <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd> | Save network in another file        |
 | Save plain XML              | <kbd>Ctrl</kbd> + <kbd>L</kbd>         | Save network as plain XML           |
 | Save joined junctions       | <kbd>Ctrl</kbd> + <kbd>J</kbd>         | Save joined junctions of network    |
-| Load additionals and shapes | <kbd>Ctrl</kbd> + <kbd>A</kbd>         | Load a file with additionals        |
+| Load additionals and shapes | <kbd>Ctrl</kbd> + <kbd>A</kbd>         | Load one or more additional files   |
 | Save additionals and shapes | <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>A</kbd> | Save additionals in a file          |
 | Load demand elements        | <kbd>Ctrl</kbd> + <kbd>D</kbd>         | Load a file with shapes             |
 | Save demand elements        | <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>D</kbd> | Save demand elements in a file      |

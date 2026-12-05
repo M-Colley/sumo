@@ -19,6 +19,8 @@
 /****************************************************************************/
 
 #include <fxkeys.h>
+#include <iomanip>
+#include <sstream>
 #include <netedit/dialogs/basic/GNEErrorBasicDialog.h>
 #include <netedit/dialogs/basic/GNEQuestionBasicDialog.h>
 #include <netedit/GNEApplicationWindow.h>
@@ -33,6 +35,20 @@
 
 #define FILELISTMASK  (ICONLIST_EXTENDEDSELECT|ICONLIST_SINGLESELECT|ICONLIST_BROWSESELECT|ICONLIST_MULTIPLESELECT)
 #define FILESTYLEMASK (ICONLIST_DETAILED|ICONLIST_MINI_ICONS|ICONLIST_BIG_ICONS|ICONLIST_ROWS|ICONLIST_COLUMNS|ICONLIST_AUTOSIZE)
+
+namespace {
+FXString
+selectedFilenamesText(const std::vector<std::string>& filenames) {
+    FXString text;
+    for (const auto& filename : filenames) {
+        if (!text.empty()) {
+            text += ' ';
+        }
+        text += "\"" + FXPath::name(filename.c_str()) + "\"";
+    }
+    return text;
+}
+}
 
 // ===========================================================================
 // FOX callback mapping
@@ -549,6 +565,10 @@ GNEFileSelector::setFilename(const FXString& path) {
 
 std::string
 GNEFileSelector::getFilename() const {
+    if (myOpenMode == GNEFileDialog::OpenMode::LOAD_MULTIPLE) {
+        const auto filenames = getFilenames();
+        return filenames.empty() ? "" : filenames.front();
+    }
     // continue depending if we write something in the text field
     if (myFilenameTextField->getText().empty()) {
         for (FXint i = 0; i < myFileSelector->getNumItems(); i++) {
@@ -566,20 +586,24 @@ GNEFileSelector::getFilename() const {
 
 std::string
 GNEFileSelector::getDirectory() const {
+    const auto text = myFilenameTextField->getText();
+    if (myOpenMode == GNEFileDialog::OpenMode::LOAD_MULTIPLE && !text.empty() && text[0] == '"') {
+        return "";
+    }
     // continue depending if we write something in the text field
-    if (myFilenameTextField->getText().empty()) {
+    if (text.empty()) {
         for (FXint i = 0; i < myFileSelector->getNumItems(); i++) {
             if (myFileSelector->isItemSelected(i) &&
                     myFileSelector->isItemDirectory(i)) {
                 return FXPath::absolute(myFileSelector->getDirectory(), myFileSelector->getItemFilename(i)).text();
             }
         }
-    } else if (FXStat::isDirectory(myFilenameTextField->getText())) {
-        return myFilenameTextField->getText().text();
+    } else if (FXStat::isDirectory(text)) {
+        return text.text();
     } else {
         for (FXint i = 0; i < myFileSelector->getNumItems(); i++) {
             if (myFileSelector->isItemDirectory(i) &&
-                    (myFileSelector->getItemFilename(i) == myFilenameTextField->getText())) {
+                    (myFileSelector->getItemFilename(i) == text)) {
                 return FXPath::absolute(myFileSelector->getDirectory(), myFileSelector->getItemFilename(i)).text();
             }
         }
@@ -590,7 +614,26 @@ GNEFileSelector::getDirectory() const {
 
 std::vector<std::string>
 GNEFileSelector::getFilenames() const {
-    return getSelectedFilesOnly();
+    const auto selected = getSelectedFilesOnly();
+    const FXString text = myFilenameTextField->getText();
+    if (text.empty() || text == selectedFilenamesText(selected)) {
+        return selected;
+    }
+    const auto directory = myFileSelector->getDirectory();
+    if (text[0] != '"') {
+        return {FXPath::absolute(directory, text).text()};
+    }
+    std::istringstream input(text.text());
+    std::vector<std::string> filenames;
+    while (input >> std::ws && !input.eof()) {
+        std::string name;
+        // A backslash in a quoted Windows path is a directory separator.
+        if (input.peek() != '"' || !(input >> std::quoted(name, '"', '\0')) || name.empty()) {
+            return {};
+        }
+        filenames.push_back(FXPath::absolute(directory, name.c_str()).text());
+    }
+    return filenames;
 }
 
 
@@ -687,26 +730,15 @@ GNEFileSelector::getFilenameTextField() const {
 long
 GNEFileSelector::onCmdItemSelected(FXObject*, FXSelector, void* ptr) {
     const FXint index = (FXint)(FXival)ptr;
-    FXString text, file;
     if (myOpenMode == GNEFileDialog::OpenMode::LOAD_MULTIPLE) {
-        for (FXint i = 0; i < myFileSelector->getNumItems(); i++) {
-            if (myFileSelector->isItemSelected(i) && !myFileSelector->isItemDirectory(i)) {
-                if (!text.empty()) {
-                    text += ' ';
-                }
-                text += "\"" + myFileSelector->getItemFilename(i) + "\"";
-            }
-        }
-        myFilenameTextField->setText(text);
+        myFilenameTextField->setText(selectedFilenamesText(getSelectedFilesOnly()));
     } else if (myOpenMode == GNEFileDialog::OpenMode::LOAD_DIRECTORY) {
         if (myFileSelector->isItemDirectory(index)) {
-            text = myFileSelector->getItemFilename(index);
-            myFilenameTextField->setText(text);
+            myFilenameTextField->setText(myFileSelector->getItemFilename(index));
         }
     } else {
         if (!myFileSelector->isItemDirectory(index)) {
-            text = myFileSelector->getItemFilename(index);
-            myFilenameTextField->setText(text);
+            myFilenameTextField->setText(myFileSelector->getItemFilename(index));
         }
     }
     return 1;
@@ -715,17 +747,8 @@ GNEFileSelector::onCmdItemSelected(FXObject*, FXSelector, void* ptr) {
 
 long
 GNEFileSelector::onCmdItemDeselected(FXObject*, FXSelector, void*) {
-    FXString text, file;
     if (myOpenMode == GNEFileDialog::OpenMode::LOAD_MULTIPLE) {
-        for (FXint i = 0; i < myFileSelector->getNumItems(); i++) {
-            if (myFileSelector->isItemSelected(i) && !myFileSelector->isItemDirectory(i)) {
-                if (!text.empty()) {
-                    text += ' ';
-                }
-                text += "\"" + myFileSelector->getItemFilename(i) + "\"";
-            }
-        }
-        myFilenameTextField->setText(text);
+        myFilenameTextField->setText(selectedFilenamesText(getSelectedFilesOnly()));
     }
     return 1;
 }
@@ -766,6 +789,27 @@ GNEFileSelector::onCmdAccept(FXObject* obj, FXSelector sel, void* ptr) {
             return 1;
         }
     }
+    const auto fileExists = [this, GNEApp](const std::string& path) {
+        if (FXStat::exists(path.c_str())) {
+            return true;
+        }
+        GNEErrorBasicDialog(GNEApp, myFileDialog, TL("File doesn't exist"),
+                            TLF("The selected file '%'", FXPath::name(path.c_str()).text()), TL("doesn't exist"));
+        return false;
+    };
+    if (myOpenMode == GNEFileDialog::OpenMode::LOAD_MULTIPLE) {
+        const auto filenames = myFileDialog->getFilenames();
+        if (filenames.empty()) {
+            getApp()->beep();
+            return 1;
+        }
+        for (const auto& filename : filenames) {
+            if (!fileExists(filename)) {
+                return 0;
+            }
+        }
+        return myFileDialog->onCmdAccept(obj, sel, ptr);
+    }
     // get filename
     std::string filename = getFilename();
     // continue if we selected a filename
@@ -793,21 +837,10 @@ GNEFileSelector::onCmdAccept(FXObject* obj, FXSelector sel, void* ptr) {
                     }
                 }
                 return myFileDialog->onCmdAccept(obj, sel, ptr);
-            } else if (myOpenMode == GNEFileDialog::OpenMode::LOAD_MULTIPLE) {
-                // quick hack: don't check
+            } else if (fileExists(filenameExtension)) {
                 return myFileDialog->onCmdAccept(obj, sel, ptr);
             } else {
-                // check that file exist
-                if (FXStat::exists(filenameExtension.c_str())) {
-                    return myFileDialog->onCmdAccept(obj, sel, ptr);
-                } else {
-                    // open error dialog
-                    GNEErrorBasicDialog(GNEApp, myFileDialog,
-                                        TL("File doesn't exist"),
-                                        TLF("The selected file '%'", file),
-                                        TL("doesn't exist"));
-                    return 0;
-                }
+                return 0;
             }
         }
     }

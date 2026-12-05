@@ -4132,41 +4132,33 @@ GNEApplicationWindow::onCmdOpenAdditionalElements(FXObject*, FXSelector, void*) 
     // get file
     const GNEFileDialog additionalFileDialog(this, TL("Additional elements file"),
             SUMOXMLDefinitions::AdditionalFileExtensions.getStrings(),
-            GNEFileDialog::OpenMode::LOAD_SINGLE,
+            GNEFileDialog::OpenMode::LOAD_MULTIPLE,
             GNEFileDialog::ConfigType::NETEDIT,
             myFileBucketHandler->getConfigDirectory());
     // continue depending of dialog
     if (additionalFileDialog.getResult() == GNEDialog::Result::ACCEPT) {
-        // flag for save current saving status
-        const auto previouslySaved = myNet->getSavingStatus()->isAdditionalsSaved();
-        // get (or create) bucket for this new file
-        auto bucket = myFileBucketHandler->getBucket(FileBucket::Type::ADDITIONAL, additionalFileDialog.getFilename(), true);
         // disable validation for additionals
         XMLSubSys::setValidation("never", "auto", "auto");
-        // Create additional handler
-        GNEGeneralHandler generalHandler(myNet, bucket, myAllowUndoRedoLoading ? myAllowUndoRedo : false);
-        // begin undoList operation
-        myUndoList->begin(Supermode::NETWORK, GUIIcon::SUPERMODENETWORK, TLF("load additionals from '%'", bucket->getFilename()));
-        // Run parser
-        if (!generalHandler.parse()) {
-            // write error
-            WRITE_ERROR(TLF("Loading of additional file '%' failed.", bucket->getFilename()));
-        } else {
-            // write info
-            WRITE_MESSAGE(TLF("Loading of additional file '%' successfully.", bucket->getFilename()));
-            // check if file is meanData
-            const bool isMeanData = checkMeanDataFileBucket(additionalFileDialog.getFilename(), bucket, generalHandler);
-            // enable save if there is errors loading additionals
-            if (!generalHandler.isErrorCreatingElement()) {
-                if (isMeanData) {
-                    myNet->getSavingStatus()->meanDatasSaved();
-                } else if (previouslySaved) {
-                    myNet->getSavingStatus()->additionalsSaved();
+        for (const auto& filename : additionalFileDialog.getFilenames()) {
+            const auto previouslySaved = myNet->getSavingStatus()->isAdditionalsSaved();
+            auto bucket = myFileBucketHandler->getBucket(FileBucket::Type::ADDITIONAL, filename, true);
+            GNEGeneralHandler generalHandler(myNet, bucket, myAllowUndoRedoLoading ? myAllowUndoRedo : false);
+            myUndoList->begin(Supermode::NETWORK, GUIIcon::SUPERMODENETWORK, TLF("load additionals from '%'", bucket->getFilename()));
+            if (!generalHandler.parse()) {
+                WRITE_ERROR(TLF("Loading of additional file '%' failed.", bucket->getFilename()));
+            } else {
+                WRITE_MESSAGE(TLF("Loading of additional file '%' successfully.", bucket->getFilename()));
+                const bool isMeanData = checkMeanDataFileBucket(filename, bucket, generalHandler);
+                if (!generalHandler.isErrorCreatingElement()) {
+                    if (isMeanData) {
+                        myNet->getSavingStatus()->meanDatasSaved();
+                    } else if (previouslySaved) {
+                        myNet->getSavingStatus()->additionalsSaved();
+                    }
                 }
             }
+            myUndoList->end();
         }
-        // end undoList operation
-        myUndoList->end();
         // restore validation for additionals
         XMLSubSys::setValidation("auto", "auto", "auto");
         // check if clear undoList
