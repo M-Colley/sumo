@@ -1,0 +1,3 @@
+<routes>
+    <vehicle id="car" depart="0"><route edges="beg"/></vehicle>
+</routes>
