@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+
+<detector xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/det_e1meso_file.xsd">
+    <interval begin="0.00" end="5.00" id="closed" sampledSeconds="0.00" departed="0" arrived="0" entered="0" left="0" distance="0.00"/>
+    <interval begin="0.00" end="5.00" id="open" sampledSeconds="4.00" density="8.00" laneDensity="8.00" occupancy="4.00" waitingTime="0.00" timeLoss="0.00" speed="13.89" speedRelative="1.00" departed="1" arrived="0" entered="0" left="0" flow="400.06" distance="55.56"/>
+    <interval begin="5.00" end="10.00" id="closed" sampledSeconds="0.00" departed="0" arrived="0" entered="0" left="0" distance="0.00"/>
+    <interval begin="5.00" end="10.00" id="open" sampledSeconds="3.20" density="6.40" laneDensity="6.40" occupancy="3.20" waitingTime="0.00" timeLoss="0.00" speed="13.89" speedRelative="1.00" departed="0" arrived="0" entered="0" left="1" flow="319.94" distance="44.44"/>
+    <interval begin="10.00" end="15.00" id="closed" sampledSeconds="0.00" departed="0" arrived="0" entered="0" left="0" distance="0.00"/>
+    <interval begin="10.00" end="15.00" id="open" sampledSeconds="0.00" departed="0" arrived="0" entered="0" left="0" distance="0.00"/>
+</detector>
