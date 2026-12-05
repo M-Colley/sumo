@@ -177,13 +177,28 @@ GNEFileSelector::~GNEFileSelector() {
 
 void
 GNEFileSelector::setPath(const std::string& path) {
+    if (myOpenMode == GNEFileDialog::OpenMode::LOAD_MULTIPLE && FXStat::isFile(path.c_str())) {
+        const FXString directory = FXPath::directory(FXPath::absolute(path.c_str()));
+        if (directory != myFileSelector->getDirectory()) {
+            setDirectory(directory);
+        }
+        myFileSelector->scan(FALSE);
+        for (FXint i = 0; i < myFileSelector->getNumItems(); ++i) {
+            if (myFileSelector->getItemFilename(i) == FXPath::name(path.c_str())) {
+                myFileSelector->selectItem(i, TRUE);
+                return;
+            }
+        }
+    }
     myFilenameTextField->setText(path.c_str(), TRUE);
 }
 
 
 void
 GNEFileSelector::setFilter(const int index) {
-    myFileFilterComboBox->setCurrentItem(index, TRUE);
+    if (myFileFilterComboBox->getCurrentItem() != index) {
+        myFileFilterComboBox->setCurrentItem(index, TRUE);
+    }
 }
 
 

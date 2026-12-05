@@ -21,6 +21,7 @@
 
 #include <fxkeys.h>
 
+#include <utils/common/ToString.h>
 #include <utils/gui/windows/GUIAppEnum.h>
 #include <utils/gui/windows/GUISUMOAbstractView.h>
 
@@ -1659,8 +1660,8 @@ InternalTestStep::openAboutDialog() {
 
 void
 InternalTestStep::loadFile() {
-    if ((myArguments.size() != 5) || !checkIntArgument(myArguments[4])) {
-        writeError("loadFile", 0, "<referencePosition, type, file, extension, extensionIndex>");
+    if ((myArguments.size() < 5) || !checkIntArgument(myArguments[4])) {
+        writeError("loadFile", 0, "<referencePosition, type, file, extension, extensionIndex, ...>");
     } else {
         myCategory = Category::APP;
         // get type and file
@@ -1698,10 +1699,15 @@ InternalTestStep::loadFile() {
         } else {
             WRITE_ERRORF("Invalid type '%' used in function loadFile", type);
         }
-        // write info
-        std::cout << file << "." << extension << std::endl;
-        // set filename dialog
-        new InternalTestStep(myTestSystem, new DialogArgument(DialogType::FILE, workingDirectory + "/" + file + "." + extension, extensionIndex), "filepath");
+        std::vector<std::string> names{file + "." + extension};
+        for (size_t i = 5; i < myArguments.size(); ++i) {
+            names.push_back(getStringArgument(myArguments[i]) + "." + extension);
+        }
+        std::cout << (names.size() == 1 ? names.front() : "\"" + joinToString(names, "\" \"") + "\"") << std::endl;
+        // Select all requested files before accepting the dialog.
+        for (const auto& name : names) {
+            new InternalTestStep(myTestSystem, new DialogArgument(DialogType::FILE, workingDirectory + "/" + name, extensionIndex), "filepath");
+        }
         new InternalTestStep(myTestSystem, new DialogArgument(DialogType::FILE, DialogArgument::Action::ACCEPT), "go to directory");
     }
 }

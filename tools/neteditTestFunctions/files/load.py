@@ -24,7 +24,7 @@ from ..input.keyboard import typeKey, typeTwoKeys, typeThreeKeys, updateText
 from ..input.mouse import moveMouse
 
 
-def loadFile(referencePosition, type: str, file: str, extension: str, extensionIndex: int):
+def loadFile(referencePosition, type: str, file: str, extension: str, extensionIndex: int, *extraFiles: str):
     """
     @brief load file config using dialog
     """
@@ -71,7 +71,8 @@ def loadFile(referencePosition, type: str, file: str, extension: str, extensionI
         typeKey('down')
     typeTwoKeys('shift', 'tab')
     # set file
-    updateText(file + "." + extension)
+    names = [name + "." + extension for name in (file, *extraFiles)]
+    updateText(" ".join('"%s"' % name for name in names) if extraFiles else names[0])
     typeKey('enter')
     # wait for load
     time.sleep(2)
