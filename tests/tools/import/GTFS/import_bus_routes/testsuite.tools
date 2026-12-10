@@ -27,3 +27,6 @@ gtfs2pt_osm_missingShapes
 
 # import archives with distinct public transport IDs
 multiple_distinct_feeds
+
+# resolve ID collisions between GTFS archives
+multiple_colliding_feeds
