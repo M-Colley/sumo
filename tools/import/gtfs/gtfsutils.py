@@ -24,7 +24,7 @@ import sys
 import datetime
 import time
 import hashlib
-from collections import defaultdict
+from collections import Counter, defaultdict
 
 # from pprint import pprint
 
@@ -617,11 +617,124 @@ def joinBlocks(data):
     return pd.concat(blocks)
 
 
+_FEED_ID_COLUMNS = ("trip_id", "route_id", "stop_id", "shape_id", "block_id", "vehicle_category_id")
+_FEED_PREFIX = re.compile(r"^(?:feed[0-9]+(?:#[0-9]+)?\.)+")
+
+
+def _joined_block_ids(feeds):
+    return [
+        set(frame.groupby("block_id").trip_id.nunique().loc[lambda sizes: sizes > 1].index) - {""}
+        if "block_id" in frame else set()
+        for frame in feeds
+    ]
+
+
+def _feed_id_maps(feeds, joined_blocks=None):
+    """Allocate a distinct ID for each value that appears in more than one feed."""
+    if len(feeds) <= 1:
+        return [{} for _ in feeds]
+    ids = [
+        {column: {value for frame in tables if column in frame
+                  for value in frame[column].dropna().unique() if value}
+         for column in _FEED_ID_COLUMNS}
+        for tables in feeds
+    ]
+    counts = {column: Counter(value for feed in ids for value in feed[column]) for column in _FEED_ID_COLUMNS}
+    used = {column: set(counts[column]) for column in _FEED_ID_COLUMNS}
+    if joined_blocks is not None:
+        # Joining a block uses its block ID as a trip ID.
+        block_counts = Counter(value for blocks in joined_blocks for value in blocks)
+        used["trip_id"].update(used["block_id"])
+        used["block_id"] = used["trip_id"]
+
+    maps = []
+    for index, feed in enumerate(ids):
+        mapping = {}
+        for column in _FEED_ID_COLUMNS:
+            shared = {value for value in feed[column] if counts[column][value] > 1}
+            if joined_blocks is not None and column == "trip_id":
+                shared.update(value for value in feed[column] if block_counts[value] > (value in joined_blocks[index]))
+            if joined_blocks is not None and column == "block_id":
+                shared.update(value for value in joined_blocks[index]
+                              if counts["trip_id"][value] > (value in feed["trip_id"]))
+            if shared:
+                replacements = {}
+                for value in sorted(shared):
+                    stem = _FEED_PREFIX.sub("", value) or "id"
+                    replacement = "feed%d.%s" % (index + 1, stem)
+                    suffix = 1
+                    while replacement in used[column]:
+                        replacement = "feed%d#%d.%s" % (index + 1, suffix, stem)
+                        suffix += 1
+                    used[column].add(replacement)
+                    replacements[value] = replacement
+                mapping[column] = replacements
+        maps.append(mapping)
+    return maps
+
+
+def _apply_feed_id_map(mapping, *tables):
+    for table in tables:
+        for column, replacements in mapping.items():
+            if column in table:
+                table[column] = table[column].map(lambda value: replacements.get(value, value))
+
+
 def get_merged_data(options):
-    merged = concat_feeds([_get_merged_feed(options, filename) for filename in gtfs_filenames(options.gtfs)])
+    feeds = [_get_merged_feed(options, filename) for filename in gtfs_filenames(options.gtfs)]
+    joined_blocks = _joined_block_ids(feeds) if options.joinBlocks and len(feeds) > 1 else None
+    for frame, mapping in zip(feeds, _feed_id_maps([(frame,) for frame in feeds], joined_blocks)):
+        _apply_feed_id_map(mapping, frame)
+    merged = concat_feeds(feeds)
     if 'block_id' not in merged:
         options.joinBlocks = False
     return merged
+
+
+def load_osm_feeds(options):
+    filenames = gtfs_filenames(options.gtfs)
+    csv_feeds = [_get_merged_feed(options, filename) for filename in filenames] if options.mergedCSVOutput else []
+    feeds = []
+    for filename in filenames:
+        with open_gtfs(filename) as gtfsZip:
+            routes, trips, shapes, stops, stop_times = import_gtfs(options, gtfsZip, filename)
+            veh_cats = load_vehicle_categories(gtfsZip)
+        if routes.empty or trips.empty:
+            feeds.append(None)
+            continue
+        if shapes is None:
+            print('Warning: GTFS shapes file not found! Continuing mapping without shapes.', file=sys.stderr)
+        feeds.append(filter_gtfs(options, routes, trips, shapes, stops, stop_times, veh_cats))
+
+    # Share the same mappings between OSM routing and the optional CSV export.
+    id_tables = [[feed[0]] if feed is not None else [] for feed in feeds]
+    for tables, csv in zip(id_tables, csv_feeds):
+        tables.append(csv)
+    joined_blocks = _joined_block_ids(csv_feeds) if csv_feeds and options.joinBlocks and len(filenames) > 1 else None
+    mappings = _feed_id_maps(id_tables, joined_blocks)
+    if csv_feeds:
+        for csv, mapping in zip(csv_feeds, mappings):
+            _apply_feed_id_map(mapping, csv)
+        merged = concat_feeds(csv_feeds)
+        merged.sort_values(by=['trip_id', 'stop_sequence'], inplace=True)
+        merged.to_csv(options.mergedCSVOutput, sep=";", index=False)
+
+    combined = []
+    shapes_dict = {}
+    for feed, mapping in zip(feeds, mappings):
+        if feed is None:
+            continue
+        data, trips, stops, shapes, feed_shapes = feed
+        if len(filenames) > 1:
+            shapes = shapes[shapes.shape_id.isin(data.shape_id)].copy()
+        _apply_feed_id_map(mapping, data, trips, stops, shapes)
+        shape_ids = mapping.get("shape_id", {})
+        shapes_dict.update((shape_ids.get(key, key), shape_ids.get(value, value)) for key, value in feed_shapes.items())
+        combined.append((data, trips, stops, shapes))
+    if combined:
+        data, trips, stops, shapes = (concat_feeds(tables) for tables in zip(*combined))
+        return data, trips, stops, shapes, shapes_dict
+    return None
 
 
 def _get_merged_feed(options, filename):
