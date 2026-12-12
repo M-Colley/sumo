@@ -503,24 +503,25 @@ def findSplits(options, track, posCoords, ftmp, fpoi, fnod, useGeo, trackOffset,
         # process in driving direction so that the first profileRef of each direction is the one at its start
         for speedChange in sorted(track.trackElements[0].speedChanges[0].speedChange,
                                   key=lambda sc: -float(sc.pos) if sc.dir == 'down' else float(sc.pos)):
+            direction = "both" if speedChange.dir is None else speedChange.dir
             # profileRef to infraAttributes with category speeds denotes a speed level (not an alternative profile)
             categorySpeeds = options.speedProfiles.get(speedChange.profileRef) if options.trainCategory else None
             if speedChange.profileRef and categorySpeeds is None:
-                if speedChange.dir not in profileRef:
-                    profileRef[speedChange.dir] = speedChange.profileRef
-                elif profileRef[speedChange.dir] != speedChange.profileRef:
+                if direction not in profileRef:
+                    profileRef[direction] = speedChange.profileRef
+                elif profileRef[direction] != speedChange.profileRef:
                     if options.verbose:
                         print("Ignoring additional speed profile '%s' for track '%s' (using %s)" %
-                              (speedChange.profileRef, track.id, profileRef[speedChange.dir]), file=sys.stderr)
+                              (speedChange.profileRef, track.id, profileRef[direction]), file=sys.stderr)
                     continue
-            if speedChange.pos in uniquePos[speedChange.dir]:
+            if speedChange.pos in uniquePos[direction]:
                 print("Ignoring duplicate speedChange at %s for track '%s'" %
                       (speedChange.pos, track.id), file=sys.stderr)
                 continue
-            uniquePos[speedChange.dir].add(speedChange.pos)
-            if speedChange.dir == 'both':
+            uniquePos[direction].add(speedChange.pos)
+            if direction == 'both':
                 dirs = ['up', 'down']
-            elif speedChange.dir == 'down':
+            elif direction == 'down':
                 dirs = ['down']
             else:
                 dirs = ['up']
