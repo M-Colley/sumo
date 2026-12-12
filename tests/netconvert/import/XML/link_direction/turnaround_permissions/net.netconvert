@@ -55,11 +55,11 @@ SPDX-License-Identifier: EPL-2.0 OR GPL-2.0-or-later
 
     <junction id="east" type="priority" x="100.00" y="0.00" incLanes="c_0 a_0 b_0" intLanes="" shape="100.00,0.00 100.00,-3.20 100.00,3.20">
         <request index="0" response="000100" foes="111100"/>
-        <request index="1" response="000000" foes="011000"/>
-        <request index="2" response="000000" foes="100001"/>
-        <request index="3" response="110011" foes="110011"/>
-        <request index="4" response="000011" foes="001011"/>
-        <request index="5" response="000101" foes="001101"/>
+        <request index="1" response="100100" foes="100100"/>
+        <request index="2" response="000000" foes="110011"/>
+        <request index="3" response="010001" foes="010001"/>
+        <request index="4" response="000101" foes="001101"/>
+        <request index="5" response="000101" foes="000111"/>
     </junction>
     <junction id="west" type="priority" x="0.00" y="0.00" incLanes="q_0 p_0" intLanes="" shape="0.00,0.00 0.00,3.20 0.00,0.00 0.00,3.20">
         <request index="0" response="011000" foes="111000"/>
@@ -70,12 +70,12 @@ SPDX-License-Identifier: EPL-2.0 OR GPL-2.0-or-later
         <request index="5" response="000001" foes="000001"/>
     </junction>
 
-    <connection from="a" to="q" fromLane="0" toLane="0" dir="t" state="M"/>
-    <connection from="a" to="p" fromLane="0" toLane="0" dir="t" state="m"/>
-    <connection from="b" to="p" fromLane="0" toLane="0" dir="t" state="m"/>
+    <connection from="a" to="p" fromLane="0" toLane="0" dir="t" state="M"/>
+    <connection from="a" to="q" fromLane="0" toLane="0" dir="t" state="m"/>
     <connection from="b" to="q" fromLane="0" toLane="0" dir="t" state="m"/>
+    <connection from="b" to="p" fromLane="0" toLane="0" dir="t" state="m"/>
     <connection from="c" to="q" fromLane="0" toLane="0" dir="t" state="m"/>
-    <connection from="c" to="p" fromLane="0" toLane="0" dir="t" state="M"/>
+    <connection from="c" to="p" fromLane="0" toLane="0" dir="t" state="m"/>
     <connection from="p" to="b" fromLane="0" toLane="0" dir="t" state="M"/>
     <connection from="p" to="a" fromLane="0" toLane="0" dir="t" state="M"/>
     <connection from="p" to="c" fromLane="0" toLane="0" dir="t" state="m"/>
