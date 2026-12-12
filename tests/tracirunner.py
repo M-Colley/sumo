@@ -20,15 +20,35 @@
 from __future__ import absolute_import
 from __future__ import print_function
 
+import atexit
 import os
 import subprocess
 import sys
+import tempfile
 import time
 THIS_DIR = os.path.abspath(os.path.dirname(__file__))
 sys.path.append(os.path.join(THIS_DIR, '..', "tools"))
 import sumolib  # noqa
 
-PORT = str(sumolib.miscutils.getFreeSocketPort())
+def getTestPort():
+    if os.name != "nt":
+        return sumolib.miscutils.getFreeSocketPort()
+    # Coordinate the selected port with other native TraCI tests on Windows.
+    for _ in range(10):
+        port = sumolib.miscutils.getFreeSocketPort()
+        if port is None:
+            break
+        reservation = os.path.join(tempfile.gettempdir(), "sumo-traci-test-port-%s" % port)
+        try:
+            handle = os.open(reservation, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_TEMPORARY, 0o600)
+        except FileExistsError:
+            continue
+        atexit.register(os.close, handle)
+        return port
+    raise OSError("Unable to reserve a port for the native TraCI test.")
+
+
+PORT = str(getTestPort())
 server_args = sys.argv[1:] + ["--remote-port", PORT]
 binaryDir, server = os.path.split(server_args[0])
 
@@ -59,9 +79,7 @@ for retry in range(10):
     if result != 2:
         break
 
-if success:
-    serverProcess.wait()
-else:
-    if serverProcess.poll() is None:
-        print("Server hangs and does not answer connection requests", file=sys.stderr)
-        serverProcess.kill()
+if not success and serverProcess.poll() is None:
+    print("Server hangs and does not answer connection requests", file=sys.stderr)
+    serverProcess.kill()
+serverProcess.wait()
