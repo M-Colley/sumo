@@ -7,5 +7,7 @@ timetable_stop_types_waypoints
 
 # block posts become stops only with -w
 waypoints
+speed_change_direction
+
 no_waypoints
 input_errors
