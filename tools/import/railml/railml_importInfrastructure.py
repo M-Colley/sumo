@@ -548,9 +548,8 @@ def findSplits(options, track, posCoords, ftmp, fpoi, fnod, useGeo, trackOffset,
                           (speed, speedChange.pos, track.id), file=sys.stderr)
                     continue
                 if not options.noSpeeds:
-                    if speeds and speed != speeds[-1] or not speeds and pos != (beginPos if d == 'up' else endPos):
-                        # only split if the speed changes in this direction
-                        # (the speed at the start of the track is set on the edge itself)
+                    if pos not in (beginPos, endPos) and (not speeds or speed != speeds[-1]):
+                        # Speeds at the edge start are already applied to the edge.
                         splits.append((pos, speedChange.id, ""))
                     speedChanges[d].append((pos, speed))
                 speeds.append(speed)
@@ -774,6 +773,7 @@ def main(options):
         minLength = 1e400
         crossingIDs = {} # (connectionIDs -> splitNodeID)
         usedNodes = dict()  # id -> coord
+        endpointSignalNodes = set()
         allSplits = dict()  # sId -> coord
         splitComponents = dict() # sId -> merged ids
         uncontrolledCons = [] #  [(fromID, nodeID, toID), ...]
@@ -911,6 +911,23 @@ def main(options):
                           (track.id, infile, e), file=sys.stderr)
                     raise
 
+                endPosition = float(trackEnd.pos)
+                endpointNodes = {startOffset: fromNode, endPosition: toNode}
+                endpointSignalDirs = {}
+                innerSplits = []
+                for split in splits:
+                    pos, sId, attrs, ids = split
+                    if (pos in endpointNodes and attrs == 'type="rail_signal"'
+                            and all(signal in signalDir for signal in ids)):
+                        endpointSignalNodes.add(endpointNodes[pos])
+                        endpointSignalDirs[pos] = signalDir[sId]
+                        del allSplits[sId]
+                        del splitComponents[sId]
+                    else:
+                        innerSplits.append(split)
+                splits = innerSplits
+                uncontrolledStart = len(uncontrolledCons)
+
                 if not useGeo and vis is None:
                     # derive internal shape points to "bend" side tracks
                     fromPos = shape[0]
@@ -963,6 +980,11 @@ def main(options):
                     outgoingEdges[fromNode].append(track.id)
                     origTrack[idBefore] = track.id
                     origTrack[track.id] = track.id
+                    if endpointSignalDirs.get(startOffset) == "down":
+                        uncontrolledCons.insert(uncontrolledStart, (None, fromNode, track.id))
+                    if endpointSignalDirs.get(endPosition) == "down":
+                        uncontrolledCons.append((idBefore, toNode, None))
+                    uncontrolledStart = len(uncontrolledCons)
 
                 if writeDown:
                     nID = "-" + track.id
@@ -1004,6 +1026,10 @@ def main(options):
                     outgoingEdges[toNode].append(nID)
                     origTrack[idBefore] = track.id
                     origTrack[nID] = track.id
+                    if endpointSignalDirs.get(endPosition) == "up":
+                        uncontrolledCons.insert(uncontrolledStart, (None, toNode, nID))
+                    if endpointSignalDirs.get(startOffset) == "up":
+                        uncontrolledCons.append((idBefore, fromNode, None))
 
                 fedg.write(ftmp.getvalue())
 
@@ -1114,7 +1140,8 @@ def main(options):
             if nodeID in jumpNodes:
                 # avoid strange junction shapes when attaching to jump edges at arbitrary angle
                 shape = ' shape="%s,%s %s,%s"' % (*coord, *coord)
-            fnod.write('    <node id="%s" x="%s" y="%s"%s/>\n' % (nodeID, coord[0], coord[1], shape))
+            signalType = ' type="rail_signal"' if nodeID in endpointSignalNodes else ''
+            fnod.write('    <node id="%s" x="%s" y="%s"%s%s/>\n' % (nodeID, coord[0], coord[1], shape, signalType))
 
         for fromID, nodeID, toID in uncontrolledCons:
             if fromID is None:
