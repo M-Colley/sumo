@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+
+<nodes xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/nodes_file.xsd">
+    <node id="eastBuffer" x="500.0" y="0.0"/>
+    <node id="eastEnd" x="400.0" y="0.0"/>
+    <node id="leadBuffer" x="100.0" y="0.0"/>
+    <node id="leadEnd" x="200.0" y="0.0"/>
+    <node id="middleBegin" x="300.0" y="0.0"/>
+</nodes>

@@ -1,0 +1,155 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+
+<net version="1.20" spreadType="center" junctionCornerDetail="5" avoidOverlap="0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/net_file.xsd">
+
+    <location netOffset="0.00,0.00" convBoundary="100.00,0.00,500.00,0.00" origBoundary="100.00,0.00,500.00,0.00" projParameter="!"/>
+
+    <edge id=":eastBuffer_0" function="internal">
+        <lane id=":eastBuffer_0_0" index="0" allow="rail" speed="0.10" length="0.10" shape="500.00,0.00 500.00,0.00"/>
+    </edge>
+    <edge id=":eastEnd_0" function="internal" bidi=":eastEnd_1">
+        <lane id=":eastEnd_0_0" index="0" allow="rail" speed="25.00" length="0.10" shape="400.00,0.00 400.00,0.00"/>
+    </edge>
+    <edge id=":eastEnd_1" function="internal" bidi=":eastEnd_0">
+        <lane id=":eastEnd_1_0" index="0" allow="rail" speed="15.00" length="0.10" shape="400.00,0.00 400.00,0.00"/>
+    </edge>
+    <edge id=":leadBuffer_0" function="internal">
+        <lane id=":leadBuffer_0_0" index="0" allow="rail" speed="0.10" length="0.10" shape="100.00,0.00 100.00,0.00"/>
+    </edge>
+    <edge id=":leadEnd_0" function="internal" bidi=":leadEnd_1">
+        <lane id=":leadEnd_0_0" index="0" allow="rail" speed="10.00" length="0.10" shape="200.00,0.00 200.00,0.00"/>
+    </edge>
+    <edge id=":leadEnd_1" function="internal" bidi=":leadEnd_0">
+        <lane id=":leadEnd_1_0" index="0" allow="rail" speed="24.45" length="0.10" shape="200.00,0.00 200.00,0.00"/>
+    </edge>
+    <edge id=":middleBegin_0" function="internal" bidi=":middleBegin_1">
+        <lane id=":middleBegin_0_0" index="0" allow="rail" speed="10.00" length="0.10" shape="300.00,0.00 300.00,0.00"/>
+    </edge>
+    <edge id=":middleBegin_1" function="internal" bidi=":middleBegin_0">
+        <lane id=":middleBegin_1_0" index="0" allow="rail" speed="30.00" length="0.10" shape="300.00,0.00 300.00,0.00"/>
+    </edge>
+    <edge id=":middleDown_0" function="internal" bidi=":middleDown_1">
+        <lane id=":middleDown_0_0" index="0" allow="rail" speed="17.50" length="0.10" shape="330.00,0.00 330.00,0.00"/>
+    </edge>
+    <edge id=":middleDown_1" function="internal" bidi=":middleDown_0">
+        <lane id=":middleDown_1_0" index="0" allow="rail" speed="15.00" length="0.10" shape="330.00,0.00 330.00,0.00"/>
+    </edge>
+    <edge id=":middleUp_0" function="internal" bidi=":middleUp_1">
+        <lane id=":middleUp_0_0" index="0" allow="rail" speed="10.00" length="0.10" shape="301.00,0.00 301.00,0.00"/>
+    </edge>
+    <edge id=":middleUp_1" function="internal" bidi=":middleUp_0">
+        <lane id=":middleUp_1_0" index="0" allow="rail" speed="22.50" length="0.10" shape="301.00,0.00 301.00,0.00"/>
+    </edge>
+    <edge id=":westEndSpeed_0" function="internal" bidi=":westEndSpeed_1">
+        <lane id=":westEndSpeed_0_0" index="0" allow="rail" speed="10.00" length="0.10" shape="250.00,0.00 250.00,0.00"/>
+    </edge>
+    <edge id=":westEndSpeed_1" function="internal" bidi=":westEndSpeed_0">
+        <lane id=":westEndSpeed_1_0" index="0" allow="rail" speed="32.50" length="0.10" shape="250.00,0.00 250.00,0.00"/>
+    </edge>
+
+    <edge id="-east" from="eastEnd" to="eastBuffer" priority="-1" type="mainTrack" length="100.00" bidi="east" distance="500.00">
+        <lane id="-east_0" index="0" allow="rail" speed="15.00" length="100.00" shape="400.00,0.00 500.00,0.00"/>
+    </edge>
+    <edge id="-lead" from="leadEnd" to="leadBuffer" priority="-1" type="mainTrack" length="100.00" bidi="lead" distance="-100.00">
+        <lane id="-lead_0" index="0" allow="rail" speed="10.00" length="100.00" shape="200.00,0.00 100.00,0.00"/>
+    </edge>
+    <edge id="-middle" from="eastEnd" to="middleDown" priority="-1" type="mainTrack" length="69.90" bidi="middle.30" distance="-300.00">
+        <lane id="-middle_0" index="0" allow="rail" speed="25.00" length="69.90" shape="400.00,0.00 330.00,0.00"/>
+    </edge>
+    <edge id="-middle.70" from="middleDown" to="middleUp" priority="-1" type="mainTrack" length="28.90" bidi="middle.1" distance="-230.00">
+        <lane id="-middle.70_0" index="0" allow="rail" speed="10.00" length="28.90" shape="330.00,0.00 301.00,0.00"/>
+    </edge>
+    <edge id="-middle.99" from="middleUp" to="middleBegin" priority="-1" type="mainTrack" length="0.90" bidi="middle" distance="-201.00">
+        <lane id="-middle.99_0" index="0" allow="rail" speed="10.00" length="0.90" shape="301.00,0.00 300.00,0.00"/>
+    </edge>
+    <edge id="-west" from="middleBegin" to="westEndSpeed" priority="-1" type="mainTrack" length="49.90" bidi="west.50" distance="-200.00">
+        <lane id="-west_0" index="0" allow="rail" speed="10.00" length="49.90" shape="300.00,0.00 250.00,0.00"/>
+    </edge>
+    <edge id="-west.50" from="westEndSpeed" to="leadEnd" priority="-1" type="mainTrack" length="49.90" bidi="west" distance="-150.00">
+        <lane id="-west.50_0" index="0" allow="rail" speed="10.00" length="49.90" shape="250.00,0.00 200.00,0.00"/>
+    </edge>
+    <edge id="east" from="eastBuffer" to="eastEnd" priority="-1" type="mainTrack" length="100.00" bidi="-east" distance="-500.00">
+        <lane id="east_0" index="0" allow="rail" speed="25.00" length="100.00" shape="500.00,0.00 400.00,0.00"/>
+    </edge>
+    <edge id="lead" from="leadBuffer" to="leadEnd" priority="-1" type="mainTrack" length="100.00" bidi="-lead" distance="100.00">
+        <lane id="lead_0" index="0" allow="rail" speed="13.89" length="100.00" shape="100.00,0.00 200.00,0.00"/>
+    </edge>
+    <edge id="middle" from="middleBegin" to="middleUp" priority="-1" type="mainTrack" length="0.90" bidi="-middle.99" distance="300.00">
+        <lane id="middle_0" index="0" allow="rail" speed="30.00" length="0.90" shape="300.00,0.00 301.00,0.00"/>
+    </edge>
+    <edge id="middle.1" from="middleUp" to="middleDown" priority="-1" type="mainTrack" length="28.90" bidi="-middle.70" distance="301.00">
+        <lane id="middle.1_0" index="0" allow="rail" speed="15.00" length="28.90" shape="301.00,0.00 330.00,0.00"/>
+    </edge>
+    <edge id="middle.30" from="middleDown" to="eastEnd" priority="-1" type="mainTrack" length="69.90" bidi="-middle" distance="330.00">
+        <lane id="middle.30_0" index="0" allow="rail" speed="15.00" length="69.90" shape="330.00,0.00 400.00,0.00"/>
+    </edge>
+    <edge id="west" from="leadEnd" to="westEndSpeed" priority="-1" type="mainTrack" length="49.90" bidi="-west.50" distance="200.00">
+        <lane id="west_0" index="0" allow="rail" speed="35.00" length="49.90" shape="200.00,0.00 250.00,0.00"/>
+    </edge>
+    <edge id="west.50" from="westEndSpeed" to="middleBegin" priority="-1" type="mainTrack" length="49.90" bidi="-west" distance="250.00">
+        <lane id="west.50_0" index="0" allow="rail" speed="30.00" length="49.90" shape="250.00,0.00 300.00,0.00"/>
+    </edge>
+
+    <junction id="eastBuffer" type="priority" x="500.00" y="0.00" incLanes="-east_0" intLanes=":eastBuffer_0_0" shape="500.00,-1.60 500.00,1.60 500.00,-1.60 500.00,1.60">
+        <request index="0" response="0" foes="0" cont="0"/>
+    </junction>
+    <junction id="eastEnd" type="priority" x="400.00" y="0.00" incLanes="east_0 middle.30_0" intLanes=":eastEnd_0_0 :eastEnd_1_0" shape="400.00,1.60 400.00,-1.60 400.00,1.60">
+        <request index="0" response="00" foes="00" cont="0"/>
+        <request index="1" response="00" foes="00" cont="0"/>
+    </junction>
+    <junction id="leadBuffer" type="priority" x="100.00" y="0.00" incLanes="-lead_0" intLanes=":leadBuffer_0_0" shape="100.00,1.60 100.00,-1.60 100.00,1.60 100.00,-1.60">
+        <request index="0" response="0" foes="0" cont="0"/>
+    </junction>
+    <junction id="leadEnd" type="priority" x="200.00" y="0.00" incLanes="-west.50_0 lead_0" intLanes=":leadEnd_0_0 :leadEnd_1_0" shape="200.00,1.60 200.00,-1.60 200.00,1.60">
+        <request index="0" response="00" foes="00" cont="0"/>
+        <request index="1" response="00" foes="00" cont="0"/>
+    </junction>
+    <junction id="middleBegin" type="priority" x="300.00" y="0.00" incLanes="-middle.99_0 west.50_0" intLanes=":middleBegin_0_0 :middleBegin_1_0" shape="300.00,1.60 300.00,-1.60 300.00,1.60">
+        <request index="0" response="00" foes="00" cont="0"/>
+        <request index="1" response="00" foes="00" cont="0"/>
+    </junction>
+    <junction id="middleDown" type="priority" x="330.00" y="0.00" incLanes="-middle_0 middle.1_0" intLanes=":middleDown_0_0 :middleDown_1_0" shape="330.00,1.60 330.00,-1.60 330.00,1.60">
+        <request index="0" response="00" foes="00" cont="0"/>
+        <request index="1" response="00" foes="00" cont="0"/>
+    </junction>
+    <junction id="middleUp" type="priority" x="301.00" y="0.00" incLanes="-middle.70_0 middle_0" intLanes=":middleUp_0_0 :middleUp_1_0" shape="301.00,1.60 301.00,-1.60 301.00,1.60">
+        <request index="0" response="00" foes="00" cont="0"/>
+        <request index="1" response="00" foes="00" cont="0"/>
+    </junction>
+    <junction id="westEndSpeed" type="priority" x="250.00" y="0.00" incLanes="-west_0 west_0" intLanes=":westEndSpeed_0_0 :westEndSpeed_1_0" shape="250.00,1.60 250.00,-1.60 250.00,1.60">
+        <request index="0" response="00" foes="00" cont="0"/>
+        <request index="1" response="00" foes="00" cont="0"/>
+    </junction>
+
+    <connection from="-east" to="east" fromLane="0" toLane="0" speed="0.10" via=":eastBuffer_0_0" dir="t" state="M"/>
+    <connection from="-lead" to="lead" fromLane="0" toLane="0" speed="0.10" via=":leadBuffer_0_0" dir="t" state="M"/>
+    <connection from="-middle" to="-middle.70" fromLane="0" toLane="0" via=":middleDown_0_0" dir="s" state="M"/>
+    <connection from="-middle.70" to="-middle.99" fromLane="0" toLane="0" via=":middleUp_0_0" dir="s" state="M"/>
+    <connection from="-middle.99" to="-west" fromLane="0" toLane="0" via=":middleBegin_0_0" dir="s" state="M"/>
+    <connection from="-west" to="-west.50" fromLane="0" toLane="0" via=":westEndSpeed_0_0" dir="s" state="M"/>
+    <connection from="-west.50" to="-lead" fromLane="0" toLane="0" via=":leadEnd_0_0" dir="s" state="M"/>
+    <connection from="east" to="-middle" fromLane="0" toLane="0" via=":eastEnd_0_0" dir="s" state="M"/>
+    <connection from="lead" to="west" fromLane="0" toLane="0" via=":leadEnd_1_0" dir="s" state="M"/>
+    <connection from="middle" to="middle.1" fromLane="0" toLane="0" via=":middleUp_1_0" dir="s" state="M"/>
+    <connection from="middle.1" to="middle.30" fromLane="0" toLane="0" via=":middleDown_1_0" dir="s" state="M"/>
+    <connection from="middle.30" to="-east" fromLane="0" toLane="0" via=":eastEnd_1_0" dir="s" state="M"/>
+    <connection from="west" to="west.50" fromLane="0" toLane="0" via=":westEndSpeed_1_0" dir="s" state="M"/>
+    <connection from="west.50" to="middle" fromLane="0" toLane="0" via=":middleBegin_1_0" dir="s" state="M"/>
+
+    <connection from=":eastBuffer_0" to="east" fromLane="0" toLane="0" dir="t" state="M"/>
+    <connection from=":eastEnd_0" to="-middle" fromLane="0" toLane="0" dir="s" state="M"/>
+    <connection from=":eastEnd_1" to="-east" fromLane="0" toLane="0" dir="s" state="M"/>
+    <connection from=":leadBuffer_0" to="lead" fromLane="0" toLane="0" dir="t" state="M"/>
+    <connection from=":leadEnd_0" to="-lead" fromLane="0" toLane="0" dir="s" state="M"/>
+    <connection from=":leadEnd_1" to="west" fromLane="0" toLane="0" dir="s" state="M"/>
+    <connection from=":middleBegin_0" to="-west" fromLane="0" toLane="0" dir="s" state="M"/>
+    <connection from=":middleBegin_1" to="middle" fromLane="0" toLane="0" dir="s" state="M"/>
+    <connection from=":middleDown_0" to="-middle.70" fromLane="0" toLane="0" dir="s" state="M"/>
+    <connection from=":middleDown_1" to="middle.30" fromLane="0" toLane="0" dir="s" state="M"/>
+    <connection from=":middleUp_0" to="-middle.99" fromLane="0" toLane="0" dir="s" state="M"/>
+    <connection from=":middleUp_1" to="middle.1" fromLane="0" toLane="0" dir="s" state="M"/>
+    <connection from=":westEndSpeed_0" to="-west.50" fromLane="0" toLane="0" dir="s" state="M"/>
+    <connection from=":westEndSpeed_1" to="west.50" fromLane="0" toLane="0" dir="s" state="M"/>
+
+</net>
