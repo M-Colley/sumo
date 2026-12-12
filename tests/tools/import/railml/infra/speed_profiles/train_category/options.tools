@@ -1,1 +1,1 @@
-input_data.xml -o out --bidi --train-category 5 tools/import/railml/railml_importInfrastructure.py
+-o out --bidi --train-category 5
