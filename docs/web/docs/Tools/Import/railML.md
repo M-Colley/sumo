@@ -43,6 +43,8 @@ The tool writes `infrastructure.net.xml`, `infrastructure_stop.add.xml`, and `in
 
 The importer converts tracks to rail edges and builds train stops from cross sections that reference an operational control point (OCP) of type `station` or `stoppingPoint`. Use `--waypoints` to include block posts. The default stop length is 200 m. Set `--stop-length` to use another default. The forward stop ID is `track@ocp` and the reverse stop ID is `-track@ocp`.
 
+A track with a directly connected predecessor carries the preceding track's exit speed into the new track. A speed change at the track entrance takes precedence.
+
 The importer uses geographic track mappings when it detects them. For an abstract layout it uses the supplied `trackVis` diagram if available or constructs a layout from track topology and positions. Use `--no-geo` to select the abstract layout and `--scale` to scale it. Options such as `--no-signals`, `--no-crossings`, and `--no-speedchanges` control where tracks are split.
 
 ## Build train demand
