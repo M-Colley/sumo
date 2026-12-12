@@ -23,10 +23,10 @@ import os
 import sys
 import subprocess
 from collections import defaultdict
-from xml.sax.saxutils import quoteattr
 import pyproj
 import math
 import glob
+from xml.sax.saxutils import quoteattr
 try:
     from StringIO import StringIO ## for Python 2
 except ImportError:
