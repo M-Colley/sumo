@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<railml xmlns="https://www.railml.org/schemas/2021" version="2.5">
+    <infrastructure id="network">
+        <tracks>
+            <track id="east" type="mainTrack">
+                <trackTopology>
+                    <trackBegin id="eastBuffer" pos="0" absPos="500"><bufferStop id="bufferEast"/></trackBegin>
+                    <trackEnd id="eastEnd" pos="100" absPos="400"><connection id="eastMiddle" ref="middleEast"/></trackEnd>
+                </trackTopology>
+                <trackElements>
+                    <speedChanges>
+                        <speedChange id="eastUp" dir="up" pos="0" vMax="90"/>
+                    </speedChanges>
+                </trackElements>
+            </track>
+            <track id="lead" type="mainTrack">
+                <trackTopology>
+                    <trackBegin id="leadBuffer" pos="0" absPos="100"><bufferStop id="bufferLead"/></trackBegin>
+                    <trackEnd id="leadEnd" pos="100" absPos="200"><connection id="leadWest" ref="westLead"/></trackEnd>
+                </trackTopology>
+            </track>
+            <track id="middle" type="mainTrack">
+                <trackTopology>
+                    <trackBegin id="middleBegin" pos="0" absPos="300"><connection id="middleWest" ref="westMiddle"/></trackBegin>
+                    <trackEnd id="middleEnd" pos="100" absPos="400"><connection id="middleEast" ref="eastMiddle"/></trackEnd>
+                </trackTopology>
+                <trackElements>
+                    <speedChanges>
+                        <speedChange id="middleUp" dir="up" pos="1" vMax="54"/>
+                        <speedChange id="middleDown" dir="down" pos="30" vMax="36"/>
+                    </speedChanges>
+                </trackElements>
+            </track>
+            <track id="west" type="mainTrack">
+                <trackTopology>
+                    <trackBegin id="westBegin" pos="0" absPos="200"><connection id="westLead" ref="leadWest"/></trackBegin>
+                    <trackEnd id="westEnd" pos="100" absPos="300"><connection id="westMiddle" ref="middleWest"/></trackEnd>
+                </trackTopology>
+                <trackElements>
+                    <speedChanges>
+                        <speedChange id="westUp" dir="up" pos="0" vMax="126"/>
+                        <speedChange id="westEndSpeed" dir="up" pos="50" vMax="108"/>
+                    </speedChanges>
+                </trackElements>
+            </track>
+        </tracks>
+    </infrastructure>
+</railml>
