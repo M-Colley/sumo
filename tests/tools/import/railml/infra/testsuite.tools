@@ -2,6 +2,8 @@
 
 timetable_stop_types
 
+mileage_changes
+
 # import all stop types
 timetable_stop_types_waypoints
 
