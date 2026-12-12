@@ -23,6 +23,7 @@ import os
 import sys
 import subprocess
 from collections import defaultdict
+from xml.sax.saxutils import quoteattr
 import pyproj
 import math
 import glob
@@ -713,6 +714,54 @@ def getNodeDistance(n, n2, nodePositions):
         return 0
 
 
+def getMileageChanges(topology):
+    if not topology.mileageChanges:
+        return {}
+    beginPos = float(topology.trackBegin[0].pos)
+    endPos = float(topology.trackEnd[0].pos)
+    changes = topology.mileageChanges[0].mileageChange or []
+    result = {}
+    for change in changes:
+        pos = float(change.pos)
+        if beginPos < pos < endPos and change.absPos is not None and change.absPosIn is not None:
+            result[pos] = change
+    return result
+
+
+def getMileageAnchors(trackBegin, trackEnd, changes):
+    boundaries = [trackBegin] + [changes[pos] for pos in sorted(changes)] + [trackEnd]
+    forward, backward = {}, {}
+    sign = 1
+    for left, right in zip(boundaries, boundaries[1:]):
+        leftPos, rightPos = float(left.pos), float(right.pos)
+        leftMileage = float(left.absPos) if left.absPos is not None else None
+        # The incoming mileage at a jump belongs to the section on its left.
+        rightAbsPos = right.absPosIn if right.absPosIn is not None else right.absPos
+        rightMileage = float(rightAbsPos) if rightAbsPos is not None else None
+        if left.absDir == "raising":
+            sign = 1
+        elif left.absDir == "falling":
+            sign = -1
+        elif leftMileage is not None and rightMileage is not None and leftMileage != rightMileage:
+            sign = 1 if rightMileage > leftMileage else -1
+        if leftMileage is None:
+            leftMileage = rightMileage - sign * (rightPos - leftPos)
+        if rightMileage is None:
+            rightMileage = leftMileage + sign * (rightPos - leftPos)
+        forward[leftPos] = sign * leftMileage
+        # Reverse positions increase when travelling towards the track start.
+        backward[-rightPos] = -sign * rightMileage
+    return forward, backward
+
+
+def collectMileageDistances(edgeStarts, anchors, distances):
+    for pos, edgeID in edgeStarts.items():
+        # Edge starts are ordered in driving direction. Every jump starts a new edge.
+        if pos in anchors:
+            anchorPos, anchor = pos, anchors[pos]
+        distances[edgeID] = anchor + (pos - anchorPos)
+
+
 def getSpeedAttr(changes, pos, down):
     """speed attribute valid after pos in driving direction (changes: [(pos, speed in km/h), ...])"""
     if down:
@@ -763,6 +812,7 @@ def main(options):
             nodePositions = computeNodePositions(options, trackOffsets)
         poiAttrs = ['x', 'y']
 
+    mileageDistances = {}  # edgeID -> signed mileage at its start
     with (sumolib.openz(options.edg, 'w') as fedg, sumolib.openz(options.nod, 'w') as fnod, sumolib.openz(options.con, 'w') as fcon,
           sumolib.openz(options.poi, 'w') as fpoi, sumolib.openz(options.stp_unsplit, 'w') as fstp):
         sumolib.writeXMLHeader(fedg, root="edges", options=options)
@@ -796,8 +846,13 @@ def main(options):
                 writeDown = mainDir == 'down' or mainDir == 'none'
 
                 trackOffset = trackOffsets[track.id]
-                trackBegin = track.trackTopology[0].trackBegin[0]
-                trackEnd = track.trackTopology[0].trackEnd[0]
+                topology = track.trackTopology[0]
+                trackBegin = topology.trackBegin[0]
+                trackEnd = topology.trackEnd[0]
+                mileageChanges = getMileageChanges(topology)
+                if mileageChanges:
+                    forwardMileage, backwardMileage = getMileageAnchors(trackBegin, trackEnd, mileageChanges)
+                    forwardStarts, backwardStarts = {}, {}
 
                 kilometrage = None
                 startOffset = float(trackBegin.pos)
@@ -902,6 +957,14 @@ def main(options):
                 try:
                     splits = findSplits(options, track, posCoords, ftmp, fpoi, fnod,
                                         useGeo, trackOffset, poiAttrs, crossingIDs, vis, signalDir, speedChanges)
+                    if mileageChanges:
+                        splitIDs = {pos: ids for pos, _, _, ids in splits}
+                        for pos, change in mileageChanges.items():
+                            if pos in splitIDs:
+                                splitIDs[pos].append(change.id)
+                            else:
+                                splits.append((pos, change.id, "", [change.id]))
+                        splits.sort(key=lambda split: split[0])
                     for pos, sId, _, ids in splits:
                         coord = shape[0] if pos == 0 else None
                         allSplits[sId] = coord
@@ -935,6 +998,8 @@ def main(options):
                                getSpeedAttr(speedChanges['up'], startOffset, False)))
 
                     idBefore = track.id
+                    if mileageChanges:
+                        forwardStarts[startOffset] = track.id
                     for pos, sId, attrs, ids in splits:
                         # default id after split assigned by netconvert
                         idAfter = "%s.%i" % (track.id, pos)
@@ -946,6 +1011,8 @@ def main(options):
                         fedg.write('        <split id="%s" pos="%s" %s%s/>\n' %
                                 (sId, pos - startOffset, idAfterAttr,
                                  attrs + getSpeedAttr(speedChanges['up'], pos, False)))
+                        if mileageChanges and 0 < pos - startOffset < length:
+                            forwardStarts[pos] = idAfter
                         if signalDir.get(sId) == "down":
                             if pos < 1:
                                 # No split. figure out upstream edges(s) later
@@ -976,6 +1043,8 @@ def main(options):
                                getSpeedAttr(speedChanges['down'], startOffset + length, True)))
 
                     idBefore = "-" + track.id
+                    if mileageChanges:
+                        backwardStarts[-float(trackEnd.pos)] = nID
                     for pos, sId, attrs, ids in reversed(splits):
                         nPos = length - pos;
                         # default id after split assigned by netconvert
@@ -987,6 +1056,8 @@ def main(options):
                         origTrack[idAfter] = track.id
                         fedg.write('        <split id="%s" pos="%s" %s%s/>\n' %
                                 (sId, nPos, idAfterAttr, attrs + getSpeedAttr(speedChanges['down'], pos, True)))
+                        if mileageChanges and 0 < nPos < length:
+                            backwardStarts[-pos] = idAfter
                         if signalDir.get(sId) == "up":
                             if nPos < 1:
                                 # No split. figure out upstream edges(s) later
@@ -1005,6 +1076,9 @@ def main(options):
                     origTrack[idBefore] = track.id
                     origTrack[nID] = track.id
 
+                if mileageChanges:
+                    collectMileageDistances(forwardStarts, forwardMileage, mileageDistances)
+                    collectMileageDistances(backwardStarts, backwardMileage, mileageDistances)
                 fedg.write(ftmp.getvalue())
 
                 splits = [pos for pos, _, _, _ in splits]
@@ -1179,6 +1253,17 @@ def main(options):
 
     # call netconvert again: setting uncontrolled connections interferes with connection guessing otherwise
     args2 = [NETCONVERT, "-s", netTmp, "-o", options.net, "-x", options.con, "--no-warnings"]
+    if mileageDistances:
+        mileageFile = options.basename + ".mileage.edg.xml"
+        with sumolib.openz(mileageFile, "w") as feed:
+            sumolib.writeXMLHeader(feed, root="edges", options=options)
+            for edge in parse(netTmp, "edge"):
+                if edge.id in mileageDistances:
+                    feed.write('    <edge id=%s from=%s to=%s distance="%s"/>\n' %
+                               (quoteattr(edge.id), quoteattr(edge.attr_from), quoteattr(edge.to),
+                                mileageDistances[edge.id]))
+            feed.write('</edges>\n')
+        args2 += ["-e", mileageFile]
     if not useGeo:
         args2 += ["--junctions.limit-turn-speed", "-1"]
     subprocess.call(args2)
