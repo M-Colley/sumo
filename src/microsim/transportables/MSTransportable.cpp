@@ -730,7 +730,15 @@ MSTransportable::loadState(const std::string& state) {
     std::istringstream iss(state);
     double step;
     iss >> myParameter->parametersSet >> step;
-    myPlan->front()->setDeparted(myParameter->depart);
+    SUMOTime departure = myParameter->depart;
+    // A triggered departure keeps its actual time on the first ride in the snapshot.
+    if (myParameter->departProcedure == DepartDefinition::TRIGGERED && myPlan->size() > 1) {
+        const MSStage* const firstStage = (*myPlan)[1];
+        if (firstStage->getStageType() == MSStageType::DRIVING && firstStage->getDeparted() >= 0) {
+            departure = firstStage->getDeparted();
+        }
+    }
+    myPlan->front()->setDeparted(departure);
     if (step != floor(step)) {
         // we are in an access stage
         int priorIndex = (int)(step - 0.5);
