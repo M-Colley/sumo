@@ -1,12 +1,17 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<!-- generated on Thu Nov  5 10:34:32 2020 by Eclipse SUMO duarouter Version v1_7_0+0826-2186410a7b
+<!-- generated on 2026-12-15T00:34:20.886636+00:00 by Eclipse SUMO duarouter v1_29_0+0375-7ac04d8c1429
 This data file and the accompanying materials
 are made available under the terms of the Eclipse Public License v2.0
 which accompanies this distribution, and is available at
 http://www.eclipse.org/legal/epl-v20.html
-SPDX-License-Identifier: EPL-2.0
-<configuration xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/duarouterConfiguration.xsd">
+This file may also be made available under the following Secondary
+Licenses when the conditions for such availability set forth in the Eclipse
+Public License 2.0 are satisfied: GNU General Public License, version 2
+or later which is available at
+https://www.gnu.org/licenses/old-licenses/gpl-2.0-standalone.html
+SPDX-License-Identifier: EPL-2.0 OR GPL-2.0-or-later
+<duarouterConfiguration xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/duarouterConfiguration.xsd">
 
     <input>
         <net-file value="input_net.net.xml"/>
@@ -16,7 +21,6 @@ SPDX-License-Identifier: EPL-2.0
     <output>
         <output-file value="routes.rou.xml"/>
         <write-license value="true"/>
-        <alternatives-output value="routes.rou.alt.xml"/>
         <intermodal-network-output value="additional.xml"/>
     </output>
 
@@ -27,11 +31,10 @@ SPDX-License-Identifier: EPL-2.0
 
     <report>
         <xml-validation value="never"/>
-        <xml-validation.routes value="never"/>
         <no-step-log value="true"/>
     </report>
 
-</configuration>
+</duarouterConfiguration>
 -->
 
 <intermodal>
@@ -121,9 +124,9 @@ SPDX-License-Identifier: EPL-2.0
     <edge id=":456813380_8_car-1.00" line="!car" length="4.67" successors="138624477#1_car-1.00"/>
     <edge id=":5600852008_0_car-1.00" line="!car" length="4.67" successors="-38568632#0_car-1.00"/>
     <edge id="-138624477#0_car-1.00" line="!car" length="255.79" successors="138624477#0_car-1.00 -138624477#0_car-1.00:138624477#0_fwd-1.00 -138624477#0_car-1.00:-138624477#0_bwd-1.00 -138624477#0_arrival_connector"/>
-    <edge id="-138624477#1_car-1.00" line="!car" length="55.81" successors="38568632#0_car-1.00 -138624477#0_car-1.00 138624477#1_car-1.00 -138624477#1_car-1.00::456813380_w0-1.00 -138624477#1_car-1.00:-138624477#0_fwd-1.00 -138624477#1_car-1.00:138624477#1_fwd-1.00 -138624477#1_car-1.00:38568632#0_fwd-1.00 -138624477#1_car-1.00::456813380_w0-1.00 -138624477#1_car-1.00:-138624477#1_bwd-1.00 -138624477#1_car-1.00:-38568632#0_bwd-1.00 -138624477#1_car-1.00:138624477#0_bwd-1.00 -138624477#1_arrival_connector"/>
-    <edge id="-38568632#0_car-1.00" line="!car" length="44.60" successors="-138624477#0_car-1.00 138624477#1_car-1.00 38568632#0_car-1.00 -38568632#0_car-1.00::456813380_w0-1.00 -38568632#0_car-1.00:-138624477#0_fwd-1.00 -38568632#0_car-1.00:138624477#1_fwd-1.00 -38568632#0_car-1.00:38568632#0_fwd-1.00 -38568632#0_car-1.00::456813380_w0-1.00 -38568632#0_car-1.00:-138624477#1_bwd-1.00 -38568632#0_car-1.00:-38568632#0_bwd-1.00 -38568632#0_car-1.00:138624477#0_bwd-1.00 -38568632#0_arrival_connector"/>
-    <edge id="138624477#0_car-1.00" line="!car" length="255.75" successors="138624477#1_car-1.00 38568632#0_car-1.00 -138624477#0_car-1.00 138624477#0_car-1.00::456813380_w0-1.00 138624477#0_car-1.00:-138624477#0_fwd-1.00 138624477#0_car-1.00:138624477#1_fwd-1.00 138624477#0_car-1.00:38568632#0_fwd-1.00 138624477#0_car-1.00::456813380_w0-1.00 138624477#0_car-1.00:-138624477#1_bwd-1.00 138624477#0_car-1.00:-38568632#0_bwd-1.00 138624477#0_car-1.00:138624477#0_bwd-1.00 138624477#0_arrival_connector"/>
+    <edge id="-138624477#1_car-1.00" line="!car" length="55.81" successors="38568632#0_car-1.00 -138624477#0_car-1.00 138624477#1_car-1.00 -138624477#1_car-1.00::456813380_w0-1.00 -138624477#1_arrival_connector"/>
+    <edge id="-38568632#0_car-1.00" line="!car" length="44.60" successors="-138624477#0_car-1.00 138624477#1_car-1.00 38568632#0_car-1.00 -38568632#0_car-1.00::456813380_w0-1.00 -38568632#0_arrival_connector"/>
+    <edge id="138624477#0_car-1.00" line="!car" length="255.75" successors="138624477#1_car-1.00 38568632#0_car-1.00 -138624477#0_car-1.00 138624477#0_car-1.00::456813380_w0-1.00 138624477#0_arrival_connector"/>
     <edge id="138624477#1_car-1.00" line="!car" length="55.81" successors="-138624477#1_car-1.00 138624477#1_car-1.00:-138624477#1_fwd-1.00 138624477#1_car-1.00:138624477#1_bwd-1.00 138624477#1_arrival_connector"/>
     <edge id="38568632#0_car-1.00" line="!car" length="45.22" successors="-38568632#0_car-1.00 38568632#0_car-1.00:-38568632#0_fwd-1.00 38568632#0_car-1.00:38568632#0_bwd-1.00 38568632#0_arrival_connector"/>
     <edge id="-138624477#0_car-1.00:138624477#0_fwd-1.00" line="!access" length="0.00" successors="138624477#0_fwd-1.00"/>
@@ -131,33 +134,12 @@ SPDX-License-Identifier: EPL-2.0
     <edge id="-138624477#0_depart_connector:-138624477#0_car-1.00" line="!access" length="0.00" successors="-138624477#0_car-1.00"/>
     <edge id="-138624477#0_depart_connector:-138624477#0_car-1.00:taxi" line="!access" length="0.00" successors="-138624477#0_car-1.00"/>
     <edge id="-138624477#1_car-1.00::456813380_w0-1.00" line="!access" length="0.00" successors=":456813380_w0-1.00"/>
-    <edge id="-138624477#1_car-1.00:-138624477#0_fwd-1.00" line="!access" length="0.00" successors="-138624477#0_fwd-1.00"/>
-    <edge id="-138624477#1_car-1.00:138624477#1_fwd-1.00" line="!access" length="0.00" successors="138624477#1_fwd-1.00"/>
-    <edge id="-138624477#1_car-1.00:38568632#0_fwd-1.00" line="!access" length="0.00" successors="38568632#0_fwd-1.00"/>
-    <edge id="-138624477#1_car-1.00::456813380_w0-1.00" line="!access" length="0.00" successors=":456813380_w0-1.00"/>
-    <edge id="-138624477#1_car-1.00:-138624477#1_bwd-1.00" line="!access" length="0.00" successors="-138624477#1_bwd-1.00"/>
-    <edge id="-138624477#1_car-1.00:-38568632#0_bwd-1.00" line="!access" length="0.00" successors="-38568632#0_bwd-1.00"/>
-    <edge id="-138624477#1_car-1.00:138624477#0_bwd-1.00" line="!access" length="0.00" successors="138624477#0_bwd-1.00"/>
     <edge id="-138624477#1_depart_connector:-138624477#1_car-1.00" line="!access" length="0.00" successors="-138624477#1_car-1.00"/>
     <edge id="-138624477#1_depart_connector:-138624477#1_car-1.00:taxi" line="!access" length="0.00" successors="-138624477#1_car-1.00"/>
     <edge id="-38568632#0_car-1.00::456813380_w0-1.00" line="!access" length="0.00" successors=":456813380_w0-1.00"/>
-    <edge id="-38568632#0_car-1.00:-138624477#0_fwd-1.00" line="!access" length="0.00" successors="-138624477#0_fwd-1.00"/>
-    <edge id="-38568632#0_car-1.00:138624477#1_fwd-1.00" line="!access" length="0.00" successors="138624477#1_fwd-1.00"/>
-    <edge id="-38568632#0_car-1.00:38568632#0_fwd-1.00" line="!access" length="0.00" successors="38568632#0_fwd-1.00"/>
-    <edge id="-38568632#0_car-1.00::456813380_w0-1.00" line="!access" length="0.00" successors=":456813380_w0-1.00"/>
-    <edge id="-38568632#0_car-1.00:-138624477#1_bwd-1.00" line="!access" length="0.00" successors="-138624477#1_bwd-1.00"/>
-    <edge id="-38568632#0_car-1.00:-38568632#0_bwd-1.00" line="!access" length="0.00" successors="-38568632#0_bwd-1.00"/>
-    <edge id="-38568632#0_car-1.00:138624477#0_bwd-1.00" line="!access" length="0.00" successors="138624477#0_bwd-1.00"/>
     <edge id="-38568632#0_depart_connector:-38568632#0_car-1.00" line="!access" length="0.00" successors="-38568632#0_car-1.00"/>
     <edge id="-38568632#0_depart_connector:-38568632#0_car-1.00:taxi" line="!access" length="0.00" successors="-38568632#0_car-1.00"/>
     <edge id="138624477#0_car-1.00::456813380_w0-1.00" line="!access" length="0.00" successors=":456813380_w0-1.00"/>
-    <edge id="138624477#0_car-1.00:-138624477#0_fwd-1.00" line="!access" length="0.00" successors="-138624477#0_fwd-1.00"/>
-    <edge id="138624477#0_car-1.00:138624477#1_fwd-1.00" line="!access" length="0.00" successors="138624477#1_fwd-1.00"/>
-    <edge id="138624477#0_car-1.00:38568632#0_fwd-1.00" line="!access" length="0.00" successors="38568632#0_fwd-1.00"/>
-    <edge id="138624477#0_car-1.00::456813380_w0-1.00" line="!access" length="0.00" successors=":456813380_w0-1.00"/>
-    <edge id="138624477#0_car-1.00:-138624477#1_bwd-1.00" line="!access" length="0.00" successors="-138624477#1_bwd-1.00"/>
-    <edge id="138624477#0_car-1.00:-38568632#0_bwd-1.00" line="!access" length="0.00" successors="-38568632#0_bwd-1.00"/>
-    <edge id="138624477#0_car-1.00:138624477#0_bwd-1.00" line="!access" length="0.00" successors="138624477#0_bwd-1.00"/>
     <edge id="138624477#0_depart_connector:138624477#0_car-1.00" line="!access" length="0.00" successors="138624477#0_car-1.00"/>
     <edge id="138624477#0_depart_connector:138624477#0_car-1.00:taxi" line="!access" length="0.00" successors="138624477#0_car-1.00"/>
     <edge id="138624477#1_car-1.00:-138624477#1_fwd-1.00" line="!access" length="0.00" successors="-138624477#1_fwd-1.00"/>

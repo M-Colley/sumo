@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<!-- generated on 2025-11-14T14:30:14.845528+01:00 by Eclipse SUMO duarouter v1_25_0+0041-54d1fbe28fb
+<!-- generated on 2026-12-15T00:34:15.363075+00:00 by Eclipse SUMO duarouter v1_29_0+0375-7ac04d8c1429
 This data file and the accompanying materials
 are made available under the terms of the Eclipse Public License v2.0
 which accompanies this distribution, and is available at
@@ -37,64 +37,64 @@ SPDX-License-Identifier: EPL-2.0 OR GPL-2.0-or-later
 
 <routes xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/routes_file.xsd">
     <person id="ped.0" depart="0.00">
-        <personTrip from="A0B0" to="E5F5" walkFactor="0.75" costs="1256.39"/>
+        <personTrip from="A0B0" to="E5F5" walkFactor="0.75" costs="1463.84"/>
     </person>
     <person id="ped.1" depart="1.00">
-        <personTrip from="A0B0" to="E5F5" walkFactor="0.75" costs="1310.06"/>
+        <personTrip from="A0B0" to="E5F5" walkFactor="0.75" costs="1511.67"/>
     </person>
     <person id="ped.2" depart="2.00">
-        <personTrip from="A0B0" to="E5F5" walkFactor="0.75" costs="1400.88"/>
+        <personTrip from="A0B0" to="E5F5" walkFactor="0.75" costs="1482.09"/>
     </person>
     <person id="ped.3" depart="3.00">
-        <personTrip from="A0B0" to="E5F5" walkFactor="0.75" costs="1498.57"/>
+        <personTrip from="A0B0" to="E5F5" walkFactor="0.75" costs="1666.90"/>
     </person>
     <person id="ped.4" depart="4.00">
-        <personTrip from="A0B0" to="E5F5" walkFactor="0.75" costs="1302.85"/>
+        <personTrip from="A0B0" to="E5F5" walkFactor="0.75" costs="1625.59"/>
     </person>
     <person id="ped.5" depart="5.00">
-        <personTrip from="A0B0" to="E5F5" walkFactor="0.75" costs="1450.19"/>
+        <personTrip from="A0B0" to="E5F5" walkFactor="0.75" costs="1706.63"/>
     </person>
     <person id="ped.6" depart="6.00">
-        <personTrip from="A0B0" to="E5F5" walkFactor="0.75" costs="1282.73"/>
+        <personTrip from="A0B0" to="E5F5" walkFactor="0.75" costs="1517.33"/>
     </person>
     <person id="ped.7" depart="7.00">
-        <personTrip from="A0B0" to="E5F5" walkFactor="0.75" costs="1351.75"/>
+        <personTrip from="A0B0" to="E5F5" walkFactor="0.75" costs="1496.59"/>
     </person>
     <person id="ped.8" depart="8.00">
-        <personTrip from="A0B0" to="E5F5" walkFactor="0.75" costs="1431.11"/>
+        <personTrip from="A0B0" to="E5F5" walkFactor="0.75" costs="1520.15"/>
     </person>
     <person id="ped.9" depart="9.00">
-        <personTrip from="A0B0" to="E5F5" walkFactor="0.75" costs="1324.44"/>
+        <personTrip from="A0B0" to="E5F5" walkFactor="0.75" costs="1680.23"/>
     </person>
     <person id="ped.10" depart="10.00">
-        <personTrip from="A0B0" to="E5F5" walkFactor="0.75" costs="1351.54"/>
+        <personTrip from="A0B0" to="E5F5" walkFactor="0.75" costs="1433.89"/>
     </person>
     <person id="ped.11" depart="11.00">
-        <personTrip from="A0B0" to="E5F5" walkFactor="0.75" costs="1350.68"/>
+        <personTrip from="A0B0" to="E5F5" walkFactor="0.75" costs="1522.62"/>
     </person>
     <person id="ped.12" depart="12.00">
-        <personTrip from="A0B0" to="E5F5" walkFactor="0.75" costs="1263.72"/>
+        <personTrip from="A0B0" to="E5F5" walkFactor="0.75" costs="1466.49"/>
     </person>
     <person id="ped.13" depart="13.00">
-        <personTrip from="A0B0" to="E5F5" walkFactor="0.75" costs="1406.22"/>
+        <personTrip from="A0B0" to="E5F5" walkFactor="0.75" costs="1656.49"/>
     </person>
     <person id="ped.14" depart="14.00">
-        <personTrip from="A0B0" to="E5F5" walkFactor="0.75" costs="1450.31"/>
+        <personTrip from="A0B0" to="E5F5" walkFactor="0.75" costs="1577.45"/>
     </person>
     <person id="ped.15" depart="15.00">
-        <personTrip from="A0B0" to="E5F5" walkFactor="0.75" costs="1343.18"/>
+        <personTrip from="A0B0" to="E5F5" walkFactor="0.75" costs="1484.54"/>
     </person>
     <person id="ped.16" depart="16.00">
-        <personTrip from="A0B0" to="E5F5" walkFactor="0.75" costs="1292.96"/>
+        <personTrip from="A0B0" to="E5F5" walkFactor="0.75" costs="1507.04"/>
     </person>
     <person id="ped.17" depart="17.00">
-        <personTrip from="A0B0" to="E5F5" walkFactor="0.75" costs="1266.25"/>
+        <personTrip from="A0B0" to="E5F5" walkFactor="0.75" costs="1591.69"/>
     </person>
     <person id="ped.18" depart="18.00">
-        <personTrip from="A0B0" to="E5F5" walkFactor="0.75" costs="1229.62"/>
+        <personTrip from="A0B0" to="E5F5" walkFactor="0.75" costs="1634.75"/>
     </person>
     <person id="ped.19" depart="19.00">
-        <personTrip from="A0B0" to="E5F5" walkFactor="0.75" costs="1423.90"/>
+        <personTrip from="A0B0" to="E5F5" walkFactor="0.75" costs="1549.48"/>
     </person>
     <vehicle id="cars.0" depart="30.00">
         <routeDistribution last="0">

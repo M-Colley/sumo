@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<!-- generated on 2026-12-15T00:31:56.112558+00:00 by Eclipse SUMO duarouter v1_29_0+0375-7ac04d8c1429
+<!-- generated on 2026-12-15T00:34:06.816259+00:00 by Eclipse SUMO duarouter v1_29_0+0375-7ac04d8c1429
 This data file and the accompanying materials
 are made available under the terms of the Eclipse Public License v2.0
 which accompanies this distribution, and is available at
@@ -38,24 +38,24 @@ SPDX-License-Identifier: EPL-2.0 OR GPL-2.0-or-later
 -->
 
 <intermodal>
-    <edge id=":n1_0_fwd-1.00" line="!ped" length="3.59" successors="n1_walking_connector :n1_0_arrival_connector :n1_0_fwd-1.00::n1_0_car-1.00:taxi"/>
-    <edge id=":n1_0_bwd-1.00" line="!ped" length="3.59" successors="n1_walking_connector :n1_0_arrival_connector :n1_0_fwd-1.00::n1_0_car-1.00:taxi"/>
+    <edge id=":n1_0_fwd-1.00" line="!ped" length="3.59" successors=":n1_0_arrival_connector :n1_0_fwd-1.00::n1_0_car-1.00:taxi"/>
+    <edge id=":n1_0_bwd-1.00" line="!ped" length="3.59" successors=":n1_0_arrival_connector :n1_0_fwd-1.00::n1_0_car-1.00:taxi"/>
     <edge id=":n1_0_depart_connector" line="!connector" length="3.59" successors=":n1_0_fwd-1.00 :n1_0_bwd-1.00"/>
     <edge id=":n1_0_arrival_connector" line="!connector" length="3.59" successors=""/>
-    <edge id=":n1_2_fwd-1.00" line="!ped" length="5.81" successors="n1_walking_connector :n1_2_arrival_connector :n1_2_fwd-1.00::n1_2_car-1.00:taxi"/>
-    <edge id=":n1_2_bwd-1.00" line="!ped" length="5.81" successors="n1_walking_connector :n1_2_arrival_connector :n1_2_fwd-1.00::n1_2_car-1.00:taxi"/>
+    <edge id=":n1_2_fwd-1.00" line="!ped" length="5.81" successors=":n1_2_arrival_connector :n1_2_fwd-1.00::n1_2_car-1.00:taxi"/>
+    <edge id=":n1_2_bwd-1.00" line="!ped" length="5.81" successors=":n1_2_arrival_connector :n1_2_fwd-1.00::n1_2_car-1.00:taxi"/>
     <edge id=":n1_2_depart_connector" line="!connector" length="5.81" successors=":n1_2_fwd-1.00 :n1_2_bwd-1.00"/>
     <edge id=":n1_2_arrival_connector" line="!connector" length="5.81" successors=""/>
-    <edge id=":n1_1_fwd-1.00" line="!ped" length="11.97" successors="n1_walking_connector :n1_1_arrival_connector :n1_1_fwd-1.00::n1_1_car-1.00:taxi"/>
-    <edge id=":n1_1_bwd-1.00" line="!ped" length="11.97" successors="n1_walking_connector :n1_1_arrival_connector :n1_1_fwd-1.00::n1_1_car-1.00:taxi"/>
+    <edge id=":n1_1_fwd-1.00" line="!ped" length="11.97" successors=":n1_1_arrival_connector :n1_1_fwd-1.00::n1_1_car-1.00:taxi"/>
+    <edge id=":n1_1_bwd-1.00" line="!ped" length="11.97" successors=":n1_1_arrival_connector :n1_1_fwd-1.00::n1_1_car-1.00:taxi"/>
     <edge id=":n1_1_depart_connector" line="!connector" length="11.97" successors=":n1_1_fwd-1.00 :n1_1_bwd-1.00"/>
     <edge id=":n1_1_arrival_connector" line="!connector" length="11.97" successors=""/>
-    <edge id=":n3_0_fwd-1.00" line="!ped" length="8.30" successors="n3_walking_connector :n3_0_arrival_connector :n3_0_fwd-1.00::n3_0_car-1.00:taxi"/>
-    <edge id=":n3_0_bwd-1.00" line="!ped" length="8.30" successors="n3_walking_connector :n3_0_arrival_connector :n3_0_fwd-1.00::n3_0_car-1.00:taxi"/>
+    <edge id=":n3_0_fwd-1.00" line="!ped" length="8.30" successors=":n3_0_arrival_connector :n3_0_fwd-1.00::n3_0_car-1.00:taxi"/>
+    <edge id=":n3_0_bwd-1.00" line="!ped" length="8.30" successors=":n3_0_arrival_connector :n3_0_fwd-1.00::n3_0_car-1.00:taxi"/>
     <edge id=":n3_0_depart_connector" line="!connector" length="8.30" successors=":n3_0_fwd-1.00 :n3_0_bwd-1.00"/>
     <edge id=":n3_0_arrival_connector" line="!connector" length="8.30" successors=""/>
-    <edge id=":n3_1_fwd-1.00" line="!ped" length="8.33" successors="n3_walking_connector :n3_1_arrival_connector :n3_1_fwd-1.00::n3_1_car-1.00:taxi"/>
-    <edge id=":n3_1_bwd-1.00" line="!ped" length="8.33" successors="n3_walking_connector :n3_1_arrival_connector :n3_1_fwd-1.00::n3_1_car-1.00:taxi"/>
+    <edge id=":n3_1_fwd-1.00" line="!ped" length="8.33" successors=":n3_1_arrival_connector :n3_1_fwd-1.00::n3_1_car-1.00:taxi"/>
+    <edge id=":n3_1_bwd-1.00" line="!ped" length="8.33" successors=":n3_1_arrival_connector :n3_1_fwd-1.00::n3_1_car-1.00:taxi"/>
     <edge id=":n3_1_depart_connector" line="!connector" length="8.33" successors=":n3_1_fwd-1.00 :n3_1_bwd-1.00"/>
     <edge id=":n3_1_arrival_connector" line="!connector" length="8.33" successors=""/>
     <edge id="detour_fwd-1.00" line="!ped" length="89.17" successors="n3_walking_connector detour_arrival_connector detour_fwd-1.00:detour_car-1.00:taxi"/>
@@ -78,10 +78,10 @@ SPDX-License-Identifier: EPL-2.0 OR GPL-2.0-or-later
     <edge id="start_bwd-1.00" line="!ped" length="12.80" successors="n0_walking_connector start_arrival_connector start_fwd-1.00:start_car-1.00:taxi"/>
     <edge id="start_depart_connector" line="!connector" length="12.80" successors="start_fwd-1.00 start_bwd-1.00 start_depart_connector:start_car-1.00 start_depart_connector:start_car-1.00:taxi"/>
     <edge id="start_arrival_connector" line="!connector" length="12.80" successors=""/>
-    <edge id="n1_walking_connector" line="!connector" length="0.00" successors=":n1_0_bwd-1.00 :n1_0_fwd-1.00 :n1_2_bwd-1.00 :n1_2_fwd-1.00 :n1_1_bwd-1.00 :n1_1_fwd-1.00 detour_fwd-1.00 short1_bwd-1.00 start_bwd-1.00"/>
-    <edge id="n3_walking_connector" line="!connector" length="0.00" successors=":n3_0_bwd-1.00 :n3_0_fwd-1.00 :n3_1_bwd-1.00 :n3_1_fwd-1.00 detour_bwd-1.00 end_fwd-1.00 short2_bwd-1.00"/>
+    <edge id="n1_walking_connector" line="!connector" length="11.68" successors="detour_fwd-1.00 short1_bwd-1.00 start_bwd-1.00"/>
+    <edge id="n3_walking_connector" line="!connector" length="8.34" successors="detour_bwd-1.00 end_fwd-1.00 short2_bwd-1.00"/>
     <edge id="n4_walking_connector" line="!connector" length="0.00" successors="end_bwd-1.00"/>
-    <edge id="n2_walking_connector" line="!connector" length="0.00" successors="short1_fwd-1.00 short2_fwd-1.00"/>
+    <edge id="n2_walking_connector" line="!connector" length="51.76" successors="short1_fwd-1.00 short2_fwd-1.00"/>
     <edge id="n0_walking_connector" line="!connector" length="0.00" successors="start_fwd-1.00"/>
     <edge id=":n1_0_car-1.00" line="!car" length="3.59" successors="detour_car-1.00"/>
     <edge id=":n1_2_car-1.00" line="!car" length="5.81" successors="detour_car-1.00"/>

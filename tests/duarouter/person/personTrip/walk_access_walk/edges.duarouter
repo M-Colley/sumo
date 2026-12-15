@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<!-- generated on 2025-10-07T16:48:26.255014+01:00 by Eclipse SUMO duarouter v1_24_0+1194-c405f7c857f
+<!-- generated on 2026-12-15T00:34:21.080576+00:00 by Eclipse SUMO duarouter v1_29_0+0375-7ac04d8c1429
 This data file and the accompanying materials
 are made available under the terms of the Eclipse Public License v2.0
 which accompanies this distribution, and is available at
@@ -66,15 +66,15 @@ SPDX-License-Identifier: EPL-2.0 OR GPL-2.0-or-later
     <edge id="rend_depart_connector" line="!connector" length="500.00" successors="rend_fwd-1.00 rend_bwd-1.00 rend_depart_connector:rend_car-1.00 rend_depart_connector:rend_car-1.00:taxi"/>
     <edge id="rend_arrival_connector" line="!connector" length="500.00" successors=""/>
     <edge id="absBeg_walking_connector" line="!connector" length="0.00" successors="beg_fwd-1.00"/>
-    <edge id="beg_walking_connector" line="!connector" length="0.00" successors="beg_bwd-1.00 beg2left_fwd-1.00"/>
+    <edge id="beg_walking_connector" line="!connector" length="7.02" successors="beg_bwd-1.00 beg2left_fwd-1.00"/>
     <edge id="gneJ2_walking_connector" line="!connector" length="0.00" successors="beg2left_bwd250.00"/>
     <edge id="gneJ3_walking_connector" line="!connector" length="0.00" successors="beg2left2_fwd-1.00"/>
-    <edge id="begleft_walking_connector" line="!connector" length="0.00" successors="beg2left2_bwd0.00 left_fwd-1.00"/>
-    <edge id="end_walking_connector" line="!connector" length="0.00" successors="end_fwd-1.00 left2end_bwd-1.00"/>
+    <edge id="begleft_walking_connector" line="!connector" length="2.26" successors="beg2left2_bwd0.00 left_fwd-1.00"/>
+    <edge id="end_walking_connector" line="!connector" length="7.02" successors="end_fwd-1.00 left2end_bwd-1.00"/>
     <edge id="absEnd_walking_connector" line="!connector" length="0.00" successors="end_bwd-1.00 rend_fwd-1.00"/>
     <edge id="gneJ0_walking_connector" line="!connector" length="0.00" successors=""/>
     <edge id="gneJ1_walking_connector" line="!connector" length="0.00" successors=""/>
-    <edge id="endleft_walking_connector" line="!connector" length="0.00" successors="left_bwd-1.00 left2end_fwd-1.00"/>
+    <edge id="endleft_walking_connector" line="!connector" length="2.26" successors="left_bwd-1.00 left2end_fwd-1.00"/>
     <edge id="rabsEnd_walking_connector" line="!connector" length="0.00" successors="rend_bwd-1.00"/>
     <edge id="beg_car-1.00" line="!car" length="500.00" successors="beg2left_car-1.00 beg_car-1.00:beg_walking_connector beg_arrival_connector"/>
     <edge id="beg2left_car-1.00" line="!car" length="250.00" successors="beg2left_car250.00 beg2left_arrival_connector"/>

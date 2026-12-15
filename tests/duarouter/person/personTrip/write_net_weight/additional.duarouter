@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<!-- generated on 2025-10-07T16:48:26.281904+01:00 by Eclipse SUMO duarouter v1_24_0+1194-c405f7c857f
+<!-- generated on 2026-12-15T00:34:21.137549+00:00 by Eclipse SUMO duarouter v1_29_0+0375-7ac04d8c1429
 This data file and the accompanying materials
 are made available under the terms of the Eclipse Public License v2.0
 which accompanies this distribution, and is available at
@@ -106,19 +106,15 @@ SPDX-License-Identifier: EPL-2.0 OR GPL-2.0-or-later
     <edge id=":begleft_0_car-1.00" line="!car" length="2.58" successors="left_car-1.00"/>
     <edge id=":end_0_car-1.00" line="!car" length="10.23" successors="end_car-1.00"/>
     <edge id=":endleft_0_car-1.00" line="!car" length="5.00" successors="left2end_car-1.00"/>
-    <edge id="beg_car-1.00" line="!car" length="498.55" successors="middle_car-1.00 beg2left_car-1.00 beg_car-1.00::beg_w0-1.00 beg_car-1.00:beg2left_fwd-1.00 beg_car-1.00:middle_fwd-1.00 beg_car-1.00::beg_w0-1.00 beg_car-1.00:beg_bwd-1.00 beg_arrival_connector"/>
+    <edge id="beg_car-1.00" line="!car" length="498.55" successors="middle_car-1.00 beg2left_car-1.00 beg_car-1.00::beg_w0-1.00 beg_arrival_connector"/>
     <edge id="beg2left_car-1.00" line="!car" length="250.00" successors="beg2left_car250.00 beg2left_car-1.00:beg2left beg2left_car-1.00:beg2left_fwd250.00 beg2left_car-1.00:beg2left_bwd-1.00 beg2left_arrival_connector"/>
-    <edge id="end_car-1.00" line="!car" length="498.55" successors="rend_car-1.00 end_car-1.00::absEnd_w0-1.00 end_car-1.00:rend_fwd-1.00 end_car-1.00::absEnd_w0-1.00 end_car-1.00:end_bwd-1.00 end_arrival_connector"/>
+    <edge id="end_car-1.00" line="!car" length="498.55" successors="rend_car-1.00 end_car-1.00::absEnd_w0-1.00 end_arrival_connector"/>
     <edge id="gneE0_car-1.00" line="!car" length="240.00" successors="gneE0_car240.00 gneE0_car-1.00:beg2left"/>
-    <edge id="left_car-1.00" line="!car" length="988.70" successors="left2end_car-1.00 left_car-1.00::endleft_w0-1.00 left_car-1.00:left2end_fwd-1.00 left_car-1.00::endleft_w0-1.00 left_car-1.00:left_bwd-1.00 left_arrival_connector"/>
+    <edge id="left_car-1.00" line="!car" length="988.70" successors="left2end_car-1.00 left_car-1.00::endleft_w0-1.00 left_arrival_connector"/>
     <edge id="left2end_car-1.00" line="!car" length="250.00" successors="left2end_car250.00 left2end_car-1.00:left2end left2end_car-1.00:left2end_fwd250.00 left2end_car-1.00:left2end_bwd-1.00 left2end_arrival_connector"/>
-    <edge id="middle_car-1.00" line="!car" length="987.20" successors="end_car-1.00 middle_car-1.00::end_w0-1.00 middle_car-1.00:end_fwd-1.00 middle_car-1.00::end_w0-1.00 middle_car-1.00:left2end_bwd-1.00 middle_car-1.00:middle_bwd-1.00 middle_arrival_connector"/>
-    <edge id="rend_car-1.00" line="!car" length="500.00" successors="rend_car-1.00::rabsEnd_w0-1.00 rend_car-1.00::rabsEnd_w0-1.00 rend_car-1.00:rend_bwd-1.00 rend_arrival_connector"/>
+    <edge id="middle_car-1.00" line="!car" length="987.20" successors="end_car-1.00 middle_car-1.00::end_w0-1.00 middle_arrival_connector"/>
+    <edge id="rend_car-1.00" line="!car" length="500.00" successors="rend_car-1.00::rabsEnd_w0-1.00 rend_arrival_connector"/>
     <edge id="beg_car-1.00::beg_w0-1.00" line="!access" length="0.00" successors=":beg_w0-1.00"/>
-    <edge id="beg_car-1.00:beg2left_fwd-1.00" line="!access" length="0.00" successors="beg2left_fwd-1.00"/>
-    <edge id="beg_car-1.00:middle_fwd-1.00" line="!access" length="0.00" successors="middle_fwd-1.00"/>
-    <edge id="beg_car-1.00::beg_w0-1.00" line="!access" length="0.00" successors=":beg_w0-1.00"/>
-    <edge id="beg_car-1.00:beg_bwd-1.00" line="!access" length="0.00" successors="beg_bwd-1.00"/>
     <edge id="beg_depart_connector:beg_car-1.00" line="!access" length="0.00" successors="beg_car-1.00"/>
     <edge id="beg_depart_connector:beg_car-1.00:taxi" line="!access" length="0.00" successors="beg_car-1.00"/>
     <edge id="beg2left_car-1.00:left_fwd-1.00" line="!access" length="0.00" successors="left_fwd-1.00"/>
@@ -126,37 +122,21 @@ SPDX-License-Identifier: EPL-2.0 OR GPL-2.0-or-later
     <edge id="beg2left_depart_connector:beg2left_car-1.00" line="!access" length="0.00" successors="beg2left_car-1.00"/>
     <edge id="beg2left_depart_connector:beg2left_car-1.00:taxi" line="!access" length="0.00" successors="beg2left_car-1.00"/>
     <edge id="end_car-1.00::absEnd_w0-1.00" line="!access" length="0.00" successors=":absEnd_w0-1.00"/>
-    <edge id="end_car-1.00:rend_fwd-1.00" line="!access" length="0.00" successors="rend_fwd-1.00"/>
-    <edge id="end_car-1.00::absEnd_w0-1.00" line="!access" length="0.00" successors=":absEnd_w0-1.00"/>
-    <edge id="end_car-1.00:end_bwd-1.00" line="!access" length="0.00" successors="end_bwd-1.00"/>
     <edge id="end_depart_connector:end_car-1.00" line="!access" length="0.00" successors="end_car-1.00"/>
     <edge id="end_depart_connector:end_car-1.00:taxi" line="!access" length="0.00" successors="end_car-1.00"/>
     <edge id="gneE0_car-1.00:gneJ1_walking_connector" line="!access" length="0.00" successors="gneJ1_walking_connector"/>
     <edge id="gneE0_depart_connector:gneE0_car-1.00" line="!access" length="0.00" successors="gneE0_car-1.00"/>
     <edge id="gneE0_depart_connector:gneE0_car-1.00:taxi" line="!access" length="0.00" successors="gneE0_car-1.00"/>
     <edge id="left_car-1.00::endleft_w0-1.00" line="!access" length="0.00" successors=":endleft_w0-1.00"/>
-    <edge id="left_car-1.00:left2end_fwd-1.00" line="!access" length="0.00" successors="left2end_fwd-1.00"/>
-    <edge id="left_car-1.00::endleft_w0-1.00" line="!access" length="0.00" successors=":endleft_w0-1.00"/>
-    <edge id="left_car-1.00:left_bwd-1.00" line="!access" length="0.00" successors="left_bwd-1.00"/>
     <edge id="left_depart_connector:left_car-1.00" line="!access" length="0.00" successors="left_car-1.00"/>
     <edge id="left_depart_connector:left_car-1.00:taxi" line="!access" length="0.00" successors="left_car-1.00"/>
     <edge id="left2end_car-1.00::end_w0-1.00" line="!access" length="0.00" successors=":end_w0-1.00"/>
-    <edge id="left2end_car-1.00:end_fwd-1.00" line="!access" length="0.00" successors="end_fwd-1.00"/>
-    <edge id="left2end_car-1.00::end_w0-1.00" line="!access" length="0.00" successors=":end_w0-1.00"/>
-    <edge id="left2end_car-1.00:left2end_bwd-1.00" line="!access" length="0.00" successors="left2end_bwd250.00"/>
-    <edge id="left2end_car-1.00:middle_bwd-1.00" line="!access" length="0.00" successors="middle_bwd-1.00"/>
     <edge id="left2end_depart_connector:left2end_car-1.00" line="!access" length="0.00" successors="left2end_car-1.00"/>
     <edge id="left2end_depart_connector:left2end_car-1.00:taxi" line="!access" length="0.00" successors="left2end_car-1.00"/>
     <edge id="middle_car-1.00::end_w0-1.00" line="!access" length="0.00" successors=":end_w0-1.00"/>
-    <edge id="middle_car-1.00:end_fwd-1.00" line="!access" length="0.00" successors="end_fwd-1.00"/>
-    <edge id="middle_car-1.00::end_w0-1.00" line="!access" length="0.00" successors=":end_w0-1.00"/>
-    <edge id="middle_car-1.00:left2end_bwd-1.00" line="!access" length="0.00" successors="left2end_bwd250.00"/>
-    <edge id="middle_car-1.00:middle_bwd-1.00" line="!access" length="0.00" successors="middle_bwd-1.00"/>
     <edge id="middle_depart_connector:middle_car-1.00" line="!access" length="0.00" successors="middle_car-1.00"/>
     <edge id="middle_depart_connector:middle_car-1.00:taxi" line="!access" length="0.00" successors="middle_car-1.00"/>
     <edge id="rend_car-1.00::rabsEnd_w0-1.00" line="!access" length="0.00" successors=":rabsEnd_w0-1.00"/>
-    <edge id="rend_car-1.00::rabsEnd_w0-1.00" line="!access" length="0.00" successors=":rabsEnd_w0-1.00"/>
-    <edge id="rend_car-1.00:rend_bwd-1.00" line="!access" length="0.00" successors="rend_bwd-1.00"/>
     <edge id="rend_depart_connector:rend_car-1.00" line="!access" length="0.00" successors="rend_car-1.00"/>
     <edge id="rend_depart_connector:rend_car-1.00:taxi" line="!access" length="0.00" successors="rend_car-1.00"/>
     <edge id="beg2left" line="!stop" length="0.00" successors="beg2left:beg2left_fwd250.00 beg2left:beg2left_bwd-1.00 train:left2end"/>
@@ -183,7 +163,7 @@ SPDX-License-Identifier: EPL-2.0 OR GPL-2.0-or-later
     <edge id="left2end_bwd-1.00" line="!ped" length="250.00" successors=":endleft_0_bwd-1.00 :endleft_w0-1.00 left2end_arrival_connector"/>
     <edge id="left2end_bwd250.00:left2end" line="!access" length="24.54" successors="left2end"/>
     <edge id="left2end:left2end_bwd-1.00" line="!access" length="24.54" successors="left2end_bwd-1.00"/>
-    <edge id="left2end_car250.00" line="!car" length="243.80" successors="left2end_car-1.00::end_w0-1.00 left2end_car-1.00:end_fwd-1.00 left2end_car-1.00::end_w0-1.00 left2end_car-1.00:left2end_bwd-1.00 left2end_car-1.00:middle_bwd-1.00 left2end_arrival_connector250.00"/>
+    <edge id="left2end_car250.00" line="!car" length="243.80" successors="left2end_car-1.00::end_w0-1.00 left2end_arrival_connector250.00"/>
     <edge id="left2end_car-1.00:left2end" line="!access" length="24.54" successors="left2end"/>
     <edge id="left2end_car-1.00:left2end_fwd250.00" line="!access" length="24.54" successors="left2end_fwd250.00"/>
     <edge id="left2end_car-1.00:left2end_bwd-1.00" line="!access" length="24.54" successors="left2end_bwd-1.00"/>

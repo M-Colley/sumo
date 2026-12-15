@@ -1,16 +1,16 @@
-Loading net-file from 'net3.net.xml' ... done (7ms).
+Loading net-file from 'net3.net.xml' ... done (11ms).
 Loading additional-files from 'input_additional.add.xml' ... done (0ms).
 Loading route-files incrementally from 'input_routes.rou.xml'
 Loading route-files incrementally from 'input_routes2.rou.xml'
 Loading done.
-Simulation version v1_27_1+0829-151ba7c1bcc started with time: 0.00.
+Simulation version v1_29_0+0375-7ac04d8c1429 started with time: 0.00.
 Simulation ended at time: 533.00.
 Reason: All vehicles have left the simulation.
 Performance:
- Duration: 0.00s
- Real time factor: 177667
- UPS: 355333.333333
- UPS-Persons: 314666.666667
+ Duration: 0.01s
+ Real time factor: 76142.9
+ UPS: 152285.714286
+ UPS-Persons: 134857.142857
 Vehicles:
  Inserted: 2
  Running: 2
@@ -35,7 +35,7 @@ Ride Statistics (avg of 2 rides):
  RouteLength: 1713.60
  Duration: 163.00
  Bike: 2
-DijkstraRouter answered 4 queries and explored 992.00 edges on average.
+DijkstraRouter answered 4 queries and explored 387.25 edges on average.
 DijkstraRouter spent 0.00s answering queries (0.00ms on average).
 DijkstraRouter answered 10 queries and explored 19.80 edges on average.
 DijkstraRouter spent 0.00s answering queries (0.00ms on average).

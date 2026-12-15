@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<!-- generated on 2026-12-11T22:41:31.755582+01:00 by Eclipse SUMO sumo v1_29_0+0257-de3e1f663dc
+<!-- generated on 2026-12-15T00:34:37.545851+00:00 by Eclipse SUMO sumo v1_29_0+0375-7ac04d8c1429
 <sumoConfiguration xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/sumoConfiguration.xsd">
 
     <input>
@@ -26,7 +26,7 @@
         <ride from="A0B0" to="B0C0" arrivalPos="84.79" lines="taxi"/>
         <walk edges="B0C0" trainStop="ts_0"/>
         <ride from="C0D0" to="D0E0" trainStop="ts_1" intended="train" depart="90.00"/>
-        <walk edges="E0F0 G0F0 G0H0"/>
+        <walk edges="E0F0 F0G0 G0H0"/>
     </person>
 
     <vehicle id="train" type="train_short" depart="0.00" line="trainline" arrival="2917.00">
