@@ -1,0 +1,7 @@
+<edges>
+    <edge id="start" from="n0" to="n1"/>
+    <edge id="short1" from="n2" to="n1"/>
+    <edge id="short2" from="n2" to="n3"/>
+    <edge id="detour" from="n1" to="n3"/>
+    <edge id="end" from="n3" to="n4"/>
+</edges>
