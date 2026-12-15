@@ -118,6 +118,9 @@ MSEdge::initialize(const std::vector<MSLane*>* lanes) {
         myCombinedPermissions = SVCAll;
     }
     for (MSLane* const lane : *lanes) {
+        if (!isTazConnector()) {
+            myBoundary.add(lane->getShape().getBoxBoundary());
+        }
         lane->setRightSideOnEdge(myWidth, (int)mySublaneSides.size());
         MSLeaderInfo ahead(lane->getWidth());
         for (int j = 0; j < ahead.numSublanes(); ++j) {

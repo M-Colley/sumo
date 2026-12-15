@@ -138,7 +138,7 @@ public:
                 if (!pedestrianOnly && getSidewalk<E, L>(edge) == nullptr) {
                     const N* const node = edge->getToJunction();
                     if (myWalkingConnectorLookup.count(node) == 0) {
-                        addEdge(new _IntermodalEdge(node->getID() + "_walking_connector", myNumericalID++, nullptr, "!connector"));
+                        addEdge(new WalkingConnector(node->getID() + "_walking_connector", myNumericalID++));
                         myWalkingConnectorLookup[node] = myEdges.back();
                     }
                 }
@@ -147,7 +147,7 @@ public:
                             edge->getFromJunction(), edge->getToJunction()
                         }) {
                     if (myWalkingConnectorLookup.count(node) == 0) {
-                        addEdge(new _IntermodalEdge(node->getID() + "_walking_connector", myNumericalID++, nullptr, "!connector"));
+                        addEdge(new WalkingConnector(node->getID() + "_walking_connector", myNumericalID++));
                         myWalkingConnectorLookup[node] = myEdges.back();
                     }
                 }
@@ -220,37 +220,30 @@ public:
             // We may have a network without pedestrian structures or a car-only edge.
             // In the first case we assume that all sidewalks at a junction are interconnected,
             // in the second we connect all car-only edges to all sidewalks.
-            _IntermodalEdge* const toNodeConn = myWalkingConnectorLookup[edge->getToJunction()];
-            if (toNodeConn != nullptr) {
-                // Check for the outgoing vias and use the shortest one as an approximation
-                const std::vector<std::pair<const L*, const E*> > outgoing = sidewalk->getOutgoingViaLanes();
-                double minViaLength = std::numeric_limits<double>::max();
-                const E* minVia = nullptr;
-                for (const auto& target : outgoing) {
-                    if (target.second != nullptr && target.second->getLength() < minViaLength) {
-                        minViaLength = target.second->getLength();
-                        minVia = target.second;
+            if (!edge->isInternal()) {
+                const auto toConnIt = myWalkingConnectorLookup.find(edge->getToJunction());
+                if (toConnIt != myWalkingConnectorLookup.end()) {
+                    _IntermodalEdge* const toNodeConn = toConnIt->second;
+                    if (!haveSeenWalkingArea) {
+                        // if we have walking areas we should use them and not the connector
+                        pair.first->addSuccessor(toNodeConn);
+                    }
+                    toNodeConn->addSuccessor(pair.second);
+                    if (!sidewalk->getShape().empty()) {
+                        addWalkingConnectorPoint(edge->getToJunction(), sidewalk->getShape().back());
                     }
                 }
-                EdgePair interVia = std::make_pair(nullptr, nullptr);
-                if (minVia != nullptr) {
-                    const auto it = myBidiLookup.find(minVia);
-                    if (it != myBidiLookup.end()) {
-                        interVia = it->second;
+                const auto fromConnIt = myWalkingConnectorLookup.find(edge->getFromJunction());
+                if (fromConnIt != myWalkingConnectorLookup.end()) {
+                    _IntermodalEdge* const fromNodeConn = fromConnIt->second;
+                    if (!haveSeenWalkingArea) {
+                        pair.second->addSuccessor(fromNodeConn);
+                    }
+                    fromNodeConn->addSuccessor(pair.first);
+                    if (!sidewalk->getShape().empty()) {
+                        addWalkingConnectorPoint(edge->getFromJunction(), sidewalk->getShape().front());
                     }
                 }
-                if (!haveSeenWalkingArea) {
-                    // if we have walking areas we should use them and not the connector
-                    pair.first->addSuccessor(toNodeConn, interVia.first);
-                }
-                toNodeConn->addSuccessor(pair.second, interVia.second);
-            }
-            _IntermodalEdge* const fromNodeConn = myWalkingConnectorLookup[edge->getFromJunction()];
-            if (fromNodeConn != nullptr) {
-                if (!haveSeenWalkingArea) {
-                    pair.second->addSuccessor(fromNodeConn);
-                }
-                fromNodeConn->addSuccessor(pair.first);
             }
             if (!edge->isWalkingArea()) {
                 // build connections from depart connector
@@ -424,6 +417,7 @@ public:
                 _IntermodalEdge* const walkCon = getWalkingConnector(edgePair.first);
                 if (walkCon != 0) {
                     carEdge->addSuccessor(walkCon);
+                    updateWalkingConnectorFromEdge(edgePair.first, walkCon);
                 } else {
                     // we are on an edge where pedestrians are forbidden and want to continue on an arbitrary pedestrian edge
                     for (const E* const out : edgePair.first->getToJunction()->getOutgoing()) {
@@ -443,6 +437,7 @@ public:
                 _IntermodalEdge* const walkCon = getWalkingConnector(edgePair.first);
                 if (walkCon != 0) {
                     addRestrictedCarExit(carEdge, walkCon, gTaxiClasses);
+                    updateWalkingConnectorFromEdge(edgePair.first, walkCon);
                 } else {
                     // we are on an edge where pedestrians are forbidden and want to continue on an arbitrary pedestrian edge
                     for (const E* const out : edgePair.first->getToJunction()->getOutgoing()) {
@@ -923,8 +918,40 @@ private:
     /// @brief retrieve the arrival edges for the given input edge E
     std::map<const E*, std::vector<_IntermodalEdge*> > myArrivalLookup;
 
+    class WalkingConnector : public _IntermodalEdge {
+    public:
+        WalkingConnector(const std::string& id, int numericalID, const double length = 0.)
+            : _IntermodalEdge(id, numericalID, nullptr, "!connector", length) { }
+
+        double getTravelTime(const IntermodalTrip<E, N, V>* const trip, double /* time */) const override {
+            return this->getLength() / trip->speed;
+        }
+    };
+
+    void addWalkingConnectorPoint(const N* const node, const Position& pos) {
+        std::vector<Position>& points = myWalkingConnectorPoints[node];
+        double maxDist = myWalkingConnectorLookup[node]->getLength();
+        for (const Position& existing : points) {
+            maxDist = MAX2(maxDist, existing.distanceTo2D(pos));
+        }
+        points.push_back(pos);
+        myWalkingConnectorLookup[node]->setLength(maxDist);
+    }
+
+    void updateWalkingConnectorFromEdge(const E* const edge, const _IntermodalEdge* const walkCon) {
+        const auto it = myWalkingConnectorLookup.find(edge->getToJunction());
+        if (it != myWalkingConnectorLookup.end() && it->second == walkCon && getSidewalk<E, L>(edge) == nullptr) {
+            if (!edge->getLanes().empty() && !edge->getLanes().front()->getShape().empty()) {
+                addWalkingConnectorPoint(edge->getToJunction(), edge->getLanes().front()->getShape().back());
+            }
+        }
+    }
+
     /// @brief the walking connector edge (fake walking area)
     std::map<const N*, _IntermodalEdge*> myWalkingConnectorLookup;
+
+    /// @brief endpoint positions connected to each walking connector
+    std::map<const N*, std::vector<Position> > myWalkingConnectorPoints;
 
     /// @brief retrieve the car edge for the given input edge E
     std::map<const E*, _IntermodalEdge*, ComparatorNumericalIdLess> myCarLookup;

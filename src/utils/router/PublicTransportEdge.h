@@ -48,7 +48,7 @@ public:
     PublicTransportEdge(const std::string& id, int numericalID, const IntermodalEdge<E, L, N, V>* entryStop,
                         const IntermodalEdge<E, L, N, V>* exitStop, const std::string& line, double length, int pattern) :
         IntermodalEdge<E, L, N, V>(line + ":" + id, numericalID, exitStop->getEdge(), line, length),
-        myEntryStop(entryStop), myExitStop(exitStop), myPattern(pattern) { }
+        myEntryStop(entryStop), myExitStop(exitStop), myPattern(pattern), myMaxSpeed(0.) { }
 
     bool includeInRoute(bool /* allEdges */) const {
         return true;
@@ -74,7 +74,12 @@ public:
         return mySchedules.find(begin) != mySchedules.end();
     }
 
+    double getSpeedLimit() const override {
+        return MAX2(IntermodalEdge<E, L, N, V>::getSpeedLimit(), myMaxSpeed);
+    }
+
     void addSchedule(const std::string id, const SUMOTime begin, const long long int repetitionNumber, const SUMOTime period, const SUMOTime travelTime) {
+        myMaxSpeed = MAX2(myMaxSpeed, this->getLength() / MAX2(STEPS2TIME(travelTime), NUMERICAL_EPS));
         // try to merge with existing vehicle or flow
         bool found = false;
         for (auto& it : mySchedules) {
@@ -167,5 +172,6 @@ private:
     const IntermodalEdge<E, L, N, V>* const myEntryStop;
     const IntermodalEdge<E, L, N, V>* const myExitStop;
     const int myPattern;
+    double myMaxSpeed;
 
 };

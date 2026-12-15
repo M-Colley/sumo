@@ -520,6 +520,10 @@ public:
     /// @brief optimistic distance heuristic for use in routing
     double getDistanceTo(const ROEdge* other, const bool doBoundaryEstimate = false) const;
 
+    void addBoundaryPoint(const Position& pos) {
+        myBoundary.add(pos);
+    }
+
 
     /** @brief Returns all ROEdges */
     static const ROEdgeVector& getAllEdges();

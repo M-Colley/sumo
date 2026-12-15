@@ -22,8 +22,10 @@
 #pragma once
 #include <config.h>
 
+#include <limits>
 #include <string>
 #include <vector>
+#include <utils/common/StdDefs.h>
 
 #include "EffortCalculator.h"
 
@@ -83,11 +85,18 @@ public:
 
     // only used by AStar
     inline double getMaxSpeed() const {
-        return vehicle != nullptr ? vehicle->getMaxSpeed() : speed;
+        if ((modeSet & SVC_BUS) != 0) {
+            return std::numeric_limits<double>::max();
+        }
+        const double walkSpeed = speed * MAX2(1.0, gWeightsWalkOppositeFactor);
+        return vehicle != nullptr ? MAX2(vehicle->getMaxSpeed(), walkSpeed) : walkSpeed;
     }
 
     // only used by AStar
     inline double getChosenSpeedFactor() const {
+        if ((modeSet & SVC_BUS) != 0) {
+            return vehicle != nullptr ? MAX2(1.0, vehicle->getChosenSpeedFactor()) : 1.0;
+        }
         return vehicle != nullptr ? vehicle->getChosenSpeedFactor() : 1.0;
     }
 

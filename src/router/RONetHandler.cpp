@@ -355,7 +355,14 @@ RONetHandler::parseJunction(const SUMOSAXAttributes& attrs) {
     if (n == nullptr) {
         WRITE_WARNINGF(TL("Skipping isolated junction '%'."), id);
     } else {
-        n->setPosition(Position(x, y, z));
+        const Position pos(x, y, z);
+        n->setPosition(pos);
+        for (const ROEdge* const e : n->getIncoming()) {
+            const_cast<ROEdge*>(e)->addBoundaryPoint(pos);
+        }
+        for (const ROEdge* const e : n->getOutgoing()) {
+            const_cast<ROEdge*>(e)->addBoundaryPoint(pos);
+        }
     }
 }
 

@@ -80,10 +80,6 @@ ROEdge::ROEdge(const std::string& id, RONode* from, RONode* to, int index, const
     if (from == nullptr && to == nullptr) {
         // TAZ edge, no lanes
         myCombinedPermissions = SVCAll;
-    } else {
-        // TODO we should not calculate the boundary here, the position for the nodes is not valid yet
-        myBoundary.add(from->getPosition());
-        myBoundary.add(to->getPosition());
     }
 }
 
@@ -127,6 +123,9 @@ ROEdge::addLane(ROLane* lane) {
     }
     mySpeed = speed > mySpeed ? speed : mySpeed;
     myLanes.push_back(lane);
+    if (!isTazConnector()) {
+        myBoundary.add(lane->getShape().getBoxBoundary());
+    }
 
     // integrate new allowed classes
     myCombinedPermissions |= lane->getPermissions();
