@@ -1,0 +1,54 @@
+name: Verify SUMO View Settings history
+
+on:
+  push:
+    branches: [codex/verify-sumo-recent-settings-20770]
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - kind: baseline
+            revision: 7a0ae24c7f632738db1ef0fb23e9a1d68012ed08
+          - kind: candidate
+            revision: 32e648e7a8cde9defc916a6a8a7dd5f631ee4a66
+    env:
+      CC: cl
+      CXX: cl
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 4
+      - uses: ./.github/actions/fetch-sumo-libraries
+      - uses: compnerd/gha-setup-vsdevenv@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Build exact SUMO revision
+        shell: pwsh
+        env:
+          SOURCE_REVISION: ${{ matrix.revision }}
+        run: |
+          git worktree add --detach source $env:SOURCE_REVISION
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          git -C source rev-parse HEAD
+          cmake -S source -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DENABLE_JUPEDSIM=OFF -DENABLE_OSG=OFF -DENABLE_JAVA_BINDINGS=OFF -DCCACHE_SUPPORT=OFF
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cmake --build build --target sumo-gui --parallel 4
+      - name: Test View Settings on a private desktop
+        shell: pwsh
+        env:
+          PROOF_KIND: ${{ matrix.kind }}
+        run: |
+          $fixture = Join-Path $env:RUNNER_TEMP "recent-settings"
+          New-Item -Path $fixture -ItemType Directory -Force | Out-Null
+          Copy-Item -Path tests/sumo/gui/settings/recent_files/*.xml -Destination $fixture
+          Copy-Item -LiteralPath source/tests/sumo/net.net.xml -Destination $fixture
+          python .github/proofs/recent-view-settings.py $env:PROOF_KIND source/bin/sumo-gui.exe (Join-Path $fixture "net.net.xml")
