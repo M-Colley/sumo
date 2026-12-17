@@ -53,7 +53,7 @@ GUISettingsHandler::GUISettingsHandler(FXApp* app, const std::string& content, b
     myCurrentScheme(nullptr),
     myJamSoundTime(-1) {
     if (isFile) {
-        XMLSubSys::runParser(*this, content);
+        myParsed = XMLSubSys::runParser(*this, content);
     } else {
         setFileName("registrySettings");
         SUMOSAXReader* reader = XMLSubSys::getSAXReader(*this);
@@ -549,9 +549,13 @@ GUISettingsHandler::parseRainbowSettings(
 const std::vector<std::string>&
 GUISettingsHandler::addSettings(GUISUMOAbstractView* view) const {
     if (view) {
-        for (std::string name : myLoadedSettingNames) {
-            FXint index = view->getColoringSchemesCombo()->appendIconItem(name.c_str());
-            view->getColoringSchemesCombo()->setCurrentItem(index);
+        auto* combo = view->getColoringSchemesCombo();
+        for (const std::string& name : myLoadedSettingNames) {
+            FXint index = combo->findItem(name.c_str());
+            if (index < 0) {
+                index = combo->appendIconItem(name.c_str());
+            }
+            combo->setCurrentItem(index);
             view->setColorScheme(name);
         }
     }

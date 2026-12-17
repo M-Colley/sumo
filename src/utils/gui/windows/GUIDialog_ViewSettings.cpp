@@ -71,6 +71,7 @@ FXDEFMAP(GUIDialog_ViewSettings) GUIDialog_ViewSettingsMap[] = {
     FXMAPFUNC(SEL_COMMAND,  MID_SIMPLE_VIEW_EXPORT, GUIDialog_ViewSettings::onCmdExportSetting),
     FXMAPFUNC(SEL_UPDATE,   MID_SIMPLE_VIEW_EXPORT, GUIDialog_ViewSettings::onUpdExportSetting),
     FXMAPFUNC(SEL_COMMAND,  MID_SIMPLE_VIEW_IMPORT, GUIDialog_ViewSettings::onCmdImportSetting),
+    FXMAPFUNC(SEL_COMMAND,  MID_RECENTFILE, GUIDialog_ViewSettings::onCmdImportRecentSetting),
     FXMAPFUNC(SEL_UPDATE,   MID_SIMPLE_VIEW_IMPORT, GUIDialog_ViewSettings::onUpdImportSetting),
     // decals
     FXMAPFUNC(SEL_COMMAND,  MID_SIMPLE_VIEW_LOAD_DECAL,         GUIDialog_ViewSettings::onCmdLoadDecal),
@@ -98,7 +99,8 @@ GUIDialog_ViewSettings::GUIDialog_ViewSettings(GUISUMOAbstractView* parent, GUIV
     GUIPersistentWindowPos(this, "VIEWSETTINGS", true, 20, 40, 700, 500, 400, 20),
     myParent(parent),
     mySettings(settings),
-    myBackup(parent->getApp(), settings->name, settings->netedit) {
+    myBackup(parent->getApp(), settings->name, settings->netedit),
+    myRecentSettings(parent->getApp(), "viewSettingsFiles") {
     // make a backup copy
     myBackup.copy(*settings);
     // create content frame
@@ -159,6 +161,7 @@ GUIDialog_ViewSettings::GUIDialog_ViewSettings(GUISUMOAbstractView* parent, GUIV
 
 
 GUIDialog_ViewSettings::~GUIDialog_ViewSettings() {
+    delete myRecentSettingsMenu;
     myParent->remove(this);
     // delete name panels
     delete myInternalJunctionNamePanel;
@@ -996,8 +999,11 @@ GUIDialog_ViewSettings::onCmdColorChange(FXObject* sender, FXSelector, void* /*v
 void
 GUIDialog_ViewSettings::loadSettings(const std::string& file) {
     GUISettingsHandler handler(getApp(), file, true, mySettings->netedit);
-    for (std::string settingsName : handler.addSettings(myParent)) {
-        FXint index = mySchemeName->appendIconItem(settingsName.c_str());
+    for (const std::string& settingsName : handler.addSettings(myParent)) {
+        FXint index = mySchemeName->findItem(settingsName.c_str());
+        if (index < 0) {
+            index = mySchemeName->appendIconItem(settingsName.c_str());
+        }
         mySchemeName->setCurrentItem(index);
         mySettings = &gSchemeStorage.get(settingsName);
     }
@@ -1017,6 +1023,9 @@ GUIDialog_ViewSettings::loadSettings(const std::string& file) {
     }
     handler.applyViewport(myParent);
     onCmdNameChange(nullptr, 0, nullptr);
+    if (handler.isParsed()) {
+        myRecentSettings.appendFile(file.c_str());
+    }
 }
 
 
@@ -1222,6 +1231,20 @@ GUIDialog_ViewSettings::onCmdImportSetting(FXObject*, FXSelector, void* /*data*/
         gCurrentFolder = opendialog.getDirectory();
         loadSettings(opendialog.getFilename().text());
     }
+    return 1;
+}
+
+
+long
+GUIDialog_ViewSettings::onCmdImportRecentSetting(FXObject*, FXSelector, void* data) {
+    const FXString file(static_cast<const FXchar*>(data));
+    if (!FXStat::isFile(file)) {
+        myRecentSettings.removeFile(file);
+        FXMessageBox::error(this, MBOX_OK, TL("Loading failed!"), TL("View settings file '%s' no longer exists."), file.text());
+        return 1;
+    }
+    gCurrentFolder = FXPath::directory(file);
+    loadSettings(file.text());
     return 1;
 }
 
@@ -1858,6 +1881,16 @@ GUIDialog_ViewSettings::buildHeader(FXVerticalFrame* contentFrame) {
     GUIDesigns::buildFXButton(horizontalFrame, "", "", TL("Remove the setting from registry"), GUIIconSubSys::getIcon(GUIIcon::REMOVEDB), this, MID_SIMPLE_VIEW_DELETE, GUIDesignButtonToolbar);
     GUIDesigns::buildFXButton(horizontalFrame, "", "", TL("Export setting to file"), GUIIconSubSys::getIcon(GUIIcon::SAVE), this, MID_SIMPLE_VIEW_EXPORT, GUIDesignButtonToolbar);
     GUIDesigns::buildFXButton(horizontalFrame, "", "", TL("Load setting from file"), GUIIconSubSys::getIcon(GUIIcon::OPEN), this, MID_SIMPLE_VIEW_IMPORT, GUIDesignButtonToolbar);
+
+    myRecentSettings.setTarget(this);
+    myRecentSettings.setSelector(MID_RECENTFILE);
+    myRecentSettingsMenu = new FXMenuPane(this);
+    for (FXSelector id = FXRecentFiles::ID_FILE_1; id <= FXRecentFiles::ID_FILE_10; ++id) {
+        GUIDesigns::buildFXMenuCommandRecentFile(myRecentSettingsMenu, "", &myRecentSettings, id);
+    }
+    GUIDesigns::buildFXMenuCommand(myRecentSettingsMenu, TL("Clear Recent View Settings"), nullptr, &myRecentSettings, FXRecentFiles::ID_CLEAR);
+    GUIDesigns::buildFXMenuCommand(myRecentSettingsMenu, TL("No Recent View Settings"), nullptr, &myRecentSettings, MFXRecentNetworks::ID_NOFILES);
+    new FXMenuButton(horizontalFrame, TL("Recent"), nullptr, myRecentSettingsMenu, MENUBUTTON_DOWN | FRAME_RAISED | LAYOUT_CENTER_Y);
 
     new FXVerticalSeparator(horizontalFrame);
     new FXLabel(horizontalFrame, TL("Export includes:"), nullptr, GUIDesignViewSettingsLabel1);

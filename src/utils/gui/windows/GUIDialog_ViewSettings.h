@@ -23,6 +23,7 @@
 #include <config.h>
 
 #include <utils/foxtools/fxheader.h>
+#include <utils/foxtools/MFXRecentNetworks.h>
 #include <utils/gui/windows/GUISUMOAbstractView.h>
 #include <utils/gui/div/GUIPersistentWindowPos.h>
 #include <utils/gui/foxwidgets/MFXDecalsTable.h>
@@ -237,6 +238,9 @@ public:
     /// @brief Called if the settings shall be read from a file
     long onCmdImportSetting(FXObject*, FXSelector, void* data);
 
+    /// @brief Imports a settings file selected from the recent files menu
+    long onCmdImportRecentSetting(FXObject*, FXSelector, void* data);
+
     /// @brief Called when updating the button that allows to read settings from a file
     long onUpdImportSetting(FXObject*, FXSelector, void* data);
 
@@ -277,6 +281,10 @@ protected:
 
     /// @brief A backup of the settings (used if the "Cancel" button is pressed)
     GUIVisualizationSettings myBackup;
+
+    /// @brief Recent view settings files stored in the application registry
+    MFXRecentNetworks myRecentSettings;
+    FXMenuPane* myRecentSettingsMenu = nullptr;
 
     /// @name Dialog elements
     /// @{

@@ -921,6 +921,8 @@ The easiest way to obtain a gui-settings file is via the *View Settings*-Dialog
 "Open viewsettings editor"). Simply modify the settings and
 save ![icon_save.png](images/icon_save.png "Save").
 
+Use **Recent** next to the View Settings import button to reopen a settings file you previously imported. The menu lists the most recently opened files first.
+
 Note, that the gui-settings-file obtained this way only contain
 information about the viewport (zoom and offset), delay, breakpoints and
 decals if the corresponding check-boxes are activated before saving.

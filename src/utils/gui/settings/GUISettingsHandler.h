@@ -50,6 +50,11 @@ public:
     /// @brief Destructor
     ~GUISettingsHandler();
 
+    /// @brief Whether the parser accepted the input
+    bool isParsed() const {
+        return myParsed;
+    }
+
 
     /// @name inherited from GenericSAXHandler
     //@{
@@ -157,6 +162,8 @@ private:
 
     /// @brief The delay loaded
     double myDelay;
+
+    bool myParsed = true;
 
     /// @brief The viewport loaded, zoom is stored in z coordinate
     Position myLookFrom;
