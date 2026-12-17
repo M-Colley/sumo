@@ -1,0 +1,3 @@
+There is no recent-files menu beside Load setting from file.
+The import dialog selects the Recent second scheme.
+Reopening the View Settings dialog offers no recent file shortcuts.
