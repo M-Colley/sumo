@@ -23,6 +23,9 @@ mileage_changes
 # tunnels and track equipment annotations
 equipment
 
+# signed grades along track segments
+gradient
+
 # induction loops for railML train detectors
 detectors
 

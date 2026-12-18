@@ -880,6 +880,24 @@ def isBufferStop(pos, track):
     return False
 
 
+def readGradients(track, beginPos, endPos):
+    gradients = {}
+    if track.trackElements and track.trackElements[0].gradientChanges:
+        for change in track.trackElements[0].gradientChanges[0].gradientChange or []:
+            try:
+                pos, slope = float(change.pos), float(change.slope)
+            except (TypeError, ValueError):
+                continue
+            if change.id is not None and beginPos <= pos < endPos and math.isfinite(slope):
+                # railML slopes use per mille, while SUMO edge grades use percent.
+                gradients.setdefault(pos, (change.id, slope / 10))
+    return gradients
+
+
+def getGradeAttr(grade):
+    return ' grade="%s"' % grade if grade is not None else ''
+
+
 def writeParam(f, key, value):
     """write a param element unless the value is missing"""
     if value is not None:
@@ -887,7 +905,7 @@ def writeParam(f, key, value):
 
 
 def findSplits(options, track, posCoords, ftmp, fpoi, fnod, useGeo, trackOffset, poiAttrs, crossingIDs, vis, signalDir,
-               speedChanges, splitIdOf, elementNames):
+               speedChanges, splitIdOf, elementNames, gradients):
     splits = []
     # switches and crossings are referenced as nodes by connections of other tracks
     nodeSplits = set()
@@ -1004,6 +1022,8 @@ def findSplits(options, track, posCoords, ftmp, fpoi, fnod, useGeo, trackOffset,
                         splits.append((pos, speedChange.id, ""))
                     speedChanges[d].append((pos, speed))
                 speeds.append(speed)
+
+    splits.extend((pos, changeID, "") for pos, (changeID, _) in gradients.items() if pos > beginPos)
 
     # split at signals
     if track.ocsElements and track.ocsElements[0].signals:
@@ -1608,10 +1628,19 @@ def main(options):
                 ftmp = StringIO()
                 signalDir = dict()  # id -> dir
                 speedChanges = defaultdict(list)  # dir -> [(pos, speed), ...]
+                gradients = readGradients(track, startOffset, endOffset)
+                gradesUp = {pos: grade for pos, (_, grade) in gradients.items()}
+                gradesDown = {}
+                downStartGrade = None
+                for pos, grade in sorted(gradesUp.items()):
+                    # Reverse travel enters the preceding interval. Reset to the
+                    # flat layout grade where the track has no declared slope.
+                    gradesDown[pos] = downStartGrade if downStartGrade is not None else 0
+                    downStartGrade = -grade if grade != 0 else 0
                 try:
                     splits = findSplits(options, track, posCoords, ftmp, fpoi, fnod,
-                                        useGeo, trackOffset, poiAttrs, crossingIDs, vis, signalDir, speedChanges, splitIdOf,
-                                        elementNames)
+                                        useGeo, trackOffset, poiAttrs, crossingIDs, vis, signalDir,
+                                        speedChanges, splitIdOf, elementNames, gradients)
                     if mileageChanges:
                         splitIDs = {pos: ids for pos, _, _, ids in splits}
                         for pos, change in mileageChanges.items():
@@ -1656,7 +1685,7 @@ def main(options):
                     backwardMileage = getSplitDistances(-endOffset, (-pos for pos in reversed(positions)), backwardAnchors)
 
                 if writeUp:
-                    fedg.write('    <edge id="%s" from="%s" to="%s" shape="%s" type="%s" routingType=%s%s%s%s%s>\n' % (
+                    fedg.write('    <edge id="%s" from="%s" to="%s" shape="%s" type="%s" routingType=%s%s%s%s%s%s>\n' % (
                                track.id, fromNode, toNode,
                                ' '.join([writeCoord(p) for p in shape]),
                                track.type,
@@ -1664,6 +1693,7 @@ def main(options):
                                name,
                                getDistanceAttr(forwardMileage.get(startOffset, kilometrage)),
                                ' length="%s"' % length if length else '',
+                               getGradeAttr(gradesUp.get(startOffset)),
                                getStartSpeedAttr(options, speedChanges['up'], startOffset, False, trackSpeeds, (track.id, 'up'), track.id)))
 
                     idBefore = track.id
@@ -1681,7 +1711,8 @@ def main(options):
                         if 1 <= pos <= length - 1:
                             splitEdges.setdefault((track.id, sId), {})['up'] = (idBefore, idAfter)
                         splitAttrs = (attrs + getSpeedAttr(speedChanges['up'], splitPos, False, track.id)
-                                      + getDistanceAttr(forwardMileage.get(splitPos)))
+                                      + getDistanceAttr(forwardMileage.get(splitPos))
+                                      + getGradeAttr(gradesUp.get(splitPos)))
                         fedg.write('        <split id="%s" pos="%s" %s%s/>\n' % (sId, pos, idAfterAttr, splitAttrs))
                         if signalDir.get(sId) == "down":
                             if pos < 1:
@@ -1712,7 +1743,7 @@ def main(options):
                 if writeDown:
                     nID = "-" + track.id
                     endMileage = -kilometrage - length if kilometrage is not None else None
-                    fedg.write('    <edge id="%s" from="%s" to="%s" shape="%s" type="%s" routingType=%s%s%s%s%s>\n' % (
+                    fedg.write('    <edge id="%s" from="%s" to="%s" shape="%s" type="%s" routingType=%s%s%s%s%s%s>\n' % (
                                nID, toNode, fromNode,
                                ' '.join([writeCoord(p) for p in reversed(shape)]),
                                track.type,
@@ -1720,6 +1751,7 @@ def main(options):
                                name,
                                getDistanceAttr(backwardMileage.get(-endOffset, endMileage)),
                                ' length="%s"' % length if length else '',
+                               getGradeAttr(downStartGrade),
                                getStartSpeedAttr(options, speedChanges['down'], startOffset + length, True, trackSpeeds, (track.id, 'down'), nID)))
 
                     idBefore = "-" + track.id
@@ -1737,7 +1769,8 @@ def main(options):
                         if 1 <= nPos <= length - 1:
                             splitEdges.setdefault((track.id, sId), {})['down'] = (idBefore, idAfter)
                         splitAttrs = (attrs + getSpeedAttr(speedChanges['down'], splitPos, True, nID)
-                                      + getDistanceAttr(backwardMileage.get(-splitPos)))
+                                      + getDistanceAttr(backwardMileage.get(-splitPos))
+                                      + getGradeAttr(gradesDown.get(splitPos)))
                         fedg.write('        <split id="%s" pos="%s" %s%s/>\n' % (sId, nPos, idAfterAttr, splitAttrs))
                         if signalDir.get(sId) == "up":
                             if nPos < 1:
