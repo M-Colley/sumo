@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<!-- generated on 2026-12-18 00:15:36.773836 by Eclipse SUMO railml_importInfrastructure.py v0.0.0
+<configuration>
+    <output-basename value="out"/>
+    <no-geo value="True"/>
+    <gradient-elevation value="True"/>
+    <bidi value="True"/>
+    <infile value="input.railml"/>
+</configuration>
+-->
+
+<nodes xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/nodes_file.xsd">
+    <node id="begin" x="100.0" y="0.0" z="0.0"/>
+    <node id="end" x="3100.0" y="0.0" z="9.5"/>
+    <node id="speed" x="1100.0" y="0.0" z="10.0"/>
+</nodes>
