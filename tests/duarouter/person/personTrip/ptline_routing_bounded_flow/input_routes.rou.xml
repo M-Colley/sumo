@@ -1,0 +1,26 @@
+<routes>
+    <route id="loop" edges="a b c d" repeat="1" cycleTime="120">
+        <stop busStop="bs_0" until="20"/>
+        <stop busStop="bs_1" until="55"/>
+        <stop busStop="bs_2" until="100"/>
+        <stop busStop="bs_3" until="130"/>
+    </route>
+    <route id="through" edges="a b c d"/>
+
+    <person id="inside_first" depart="1" departPos="35">
+        <personTrip from="a" busStop="bs_1" modes="public"/>
+    </person>
+    <person id="outside" depart="1" departPos="36">
+        <personTrip from="c" busStop="bs_3" modes="public"/>
+    </person>
+    <flow id="short" route="loop" line="L" begin="10" end="150" period="70" departEdge="4" arrivalEdge="5"/>
+    <person id="inside_second" depart="171" departPos="35">
+        <personTrip from="a" busStop="bs_1" modes="public"/>
+    </person>
+    <vehicle id="full" route="through" line="L" depart="260">
+        <stop busStop="bs_0" until="285"/>
+        <stop busStop="bs_1" until="320"/>
+        <stop busStop="bs_2" until="365"/>
+        <stop busStop="bs_3" until="395"/>
+    </vehicle>
+</routes>

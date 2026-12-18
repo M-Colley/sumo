@@ -24,3 +24,6 @@ partial_pt_route_restricted
 
 # retain physical stop occurrences when a bounded trip resumes from a checkpoint
 checkpoint_stop_occurrences
+
+# keep pending bounded flow departures through repeated checkpoint time shifts
+bounded_flow_checkpoint

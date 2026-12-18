@@ -1,0 +1,4 @@
+--net-file="$TEXTTEST_HOME/duarouter/person/personTrip/pt_looped_need_transfer2/input_net.net.xml"
+--additional-files="$TEXTTEST_HOME/duarouter/person/personTrip/pt_looped_need_transfer2/input_additional.add.xml"
+--route-files=input_routes.rou.xml -o routes.rou.xml
+--persontrip.walkfactor 0.05 --ptline-routing --keep-flows

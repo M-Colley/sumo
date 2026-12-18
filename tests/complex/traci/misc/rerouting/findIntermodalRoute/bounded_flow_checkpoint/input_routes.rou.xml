@@ -1,0 +1,8 @@
+<routes>
+    <route id="r" edges="SC CN NC CS">
+        <stop busStop="A_up" until="25"/>
+        <stop busStop="B_up" until="65"/>
+        <stop busStop="C_down" until="105"/>
+    </route>
+    <flow id="flow" route="r" begin="0" period="100" number="4" arrivalEdge="1" line="L"/>
+</routes>
