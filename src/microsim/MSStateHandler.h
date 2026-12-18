@@ -141,6 +141,9 @@ private:
     /// @brief index of the currently parse flowState
     int myFlowIndex;
 
+    /// @brief Absolute schedule offset to restore for the currently parsed flow.
+    SUMOTime myFlowTimeOffset;
+
     /// @brief rail signal for which constraints are being loaded
     MSRailSignal* myConstrainedSignal;
 

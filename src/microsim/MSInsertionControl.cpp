@@ -28,6 +28,7 @@
 #include <algorithm>
 #include <cassert>
 #include <iterator>
+#include <utils/router/BoundedPublicTransportSchedule.h>
 #include <utils/router/IntermodalRouter.h>
 #include <utils/sysframe/SystemFrame.h>
 #include <microsim/devices/MSDevice_Routing.h>
@@ -41,6 +42,69 @@
 #include "MSRouteHandler.h"
 #include "MSInsertionControl.h"
 
+
+namespace {
+bool
+hasRouteBounds(const SUMOVehicleParameter& pars, const MSRoute& route) {
+    return pars.departEdgeProcedure == RouteIndexDefinition::RANDOM || pars.arrivalEdgeProcedure == RouteIndexDefinition::RANDOM
+           || (pars.departEdge > 0 && pars.departEdge < (int)route.size())
+           || (pars.arrivalEdge >= 0 && pars.arrivalEdge < (int)route.size() - 1);
+}
+
+
+struct FlowRoute {
+    ConstMSRoutePtr fixed;
+    bool bounded;
+};
+
+
+FlowRoute
+getFlowRoute(const SUMOVehicleParameter& pars) {
+    if (pars.departEdge <= 0 && pars.arrivalEdge < 0 && pars.departEdgeProcedure != RouteIndexDefinition::RANDOM
+            && pars.arrivalEdgeProcedure != RouteIndexDefinition::RANDOM) {
+        return {nullptr, false};
+    }
+    const auto* distribution = MSRoute::distDictionary(pars.routeid);
+    if (distribution == nullptr) {
+        const auto route = MSRoute::dictionary(pars.routeid);
+        return {route, route != nullptr && hasRouteBounds(pars, *route)};
+    }
+    ConstMSRoutePtr route;
+    bool fixed = true;
+    bool bounded = false;
+    for (size_t index = 0; index < distribution->getVals().size(); ++index) {
+        if (distribution->getProbs()[index] > 0) {
+            const auto& choice = distribution->getVals()[index];
+            fixed = fixed && (route == nullptr || route == choice);
+            route = choice;
+            bounded = bounded || hasRouteBounds(pars, *route);
+        }
+    }
+    return {fixed ? route : nullptr, bounded};
+}
+
+
+RouteStopPlacement<MSEdge>
+getStopPlacement(const SUMOVehicleParameter::Stop& stop) {
+    const auto* lane = MSLane::dictionary(stop.lane);
+    const auto* edge = lane == nullptr ? MSEdge::dictionary(stop.edge) : &lane->getEdge();
+    if (edge == nullptr) {
+        return {nullptr, nullptr, nullptr};
+    }
+    const auto* opposite = edge->getOppositeEdge();
+    if (opposite != nullptr && opposite->getID() == stop.edge) {
+        return {edge, opposite, nullptr};
+    }
+    const auto* after = lane != nullptr && edge->isInternal() ? lane->getNextNormal() : nullptr;
+    return {edge, edge->getNormalBefore(), after};
+}
+
+
+long long int
+getScaledRepetitionCount(long long int count, double scale) {
+    return count == std::numeric_limits<long long int>::max() ? count : (long long int)((double)count * scale + 0.5);
+}
+}
 
 // ===========================================================================
 // member method definitions
@@ -75,12 +139,13 @@ MSInsertionControl::add(SUMOVehicle* veh) {
 
 
 bool
-MSInsertionControl::addFlow(SUMOVehicleParameter* const pars, int index) {
+MSInsertionControl::addFlow(SUMOVehicleParameter* const pars, int index, SUMOTime timeOffset) {
     if (myFlowIDs.count(pars->id) > 0) {
         return false;
     }
     const bool loadingFromState = index >= 0;
-    Flow flow{pars, loadingFromState ? index : 0, initScale(pars->vtypeid)};
+    const bool shiftSchedule = timeOffset != 0 && pars->line != "" && getFlowRoute(*pars).bounded;
+    Flow flow{pars, loadingFromState ? index : 0, initScale(pars->vtypeid), shiftSchedule ? timeOffset : 0};
     if (!loadingFromState && pars->repetitionProbability < 0 && pars->repetitionOffset < 0) {
         // init poisson flow (but only the timing)
         flow.pars->incrementFlow(flow.scale, &myFlowRNG);
@@ -242,22 +307,24 @@ MSInsertionControl::determineCandidates(SUMOTime time) {
             typeScale = vtype->getParameter().scale;
         }
         const double scale = vehControl.getScale() * typeScale;
-        const long long int scaledRepetitions = pars->repetitionNumber == std::numeric_limits<long long int>::max() ? std::numeric_limits<long long int>::max() :
-                                                (long long int)((double)pars->repetitionNumber * scale + 0.5);
+        const long long int scaledRepetitions = getScaledRepetitionCount(pars->repetitionNumber, scale);
+        const SUMOTime flowDeparture = pars->depart - i->timeOffset;
+        const SUMOTime flowEnd = pars->repetitionEnd == SUMOTime_MAX ? SUMOTime_MAX : pars->repetitionEnd - i->timeOffset;
         bool tryEmitByProb = pars->repetitionProbability > 0;
         while (scale > 0 && ((pars->repetitionProbability < 0
                               && pars->repetitionsDone < scaledRepetitions
-                              && pars->depart + pars->repetitionTotalOffset <= time)
+                              && flowDeparture + pars->repetitionTotalOffset <= time)
                              || (tryEmitByProb
-                                 && pars->depart <= time
-                                 && pars->repetitionEnd > time
+                                 && flowDeparture <= time
+                                 && flowEnd > time
                                  // only call rand if all other conditions are met
                                  && RandHelper::rand(&myFlowRNG) < (pars->repetitionProbability * TS))
                             )) {
             tryEmitByProb = false; // only emit one per step
             SUMOVehicleParameter* const newPars = new SUMOVehicleParameter(*pars);
             newPars->id = pars->id + "." + toString(i->index);
-            newPars->depart = pars->repetitionProbability > 0 ? time : pars->depart + pars->repetitionTotalOffset + computeRandomDepartOffset();
+            newPars->depart = pars->repetitionProbability > 0 ? time : flowDeparture + pars->repetitionTotalOffset + computeRandomDepartOffset();
+            newPars->repetitionTotalOffset = newPars->depart - pars->depart;
             pars->incrementFlow(scale, &myFlowRNG);
             myFlowIDs[pars->id] = i->index;
             //std::cout << SIMTIME << " flow=" << pars->id << " done=" << pars->repetitionsDone << " totalOffset=" << STEPS2TIME(pars->repetitionTotalOffset) << "\n";
@@ -281,7 +348,8 @@ MSInsertionControl::determineCandidates(SUMOTime time) {
                         SUMOVehicleParameter* const quotaPars = new SUMOVehicleParameter(*pars);
                         quotaPars->id = pars->id + "." + toString(i->index);
                         quotaPars->depart = pars->repetitionProbability > 0 ? time :
-                                            pars->depart + pars->repetitionsDone * pars->repetitionTotalOffset + computeRandomDepartOffset();
+                                            flowDeparture + pars->repetitionsDone * pars->repetitionTotalOffset + computeRandomDepartOffset();
+                        quotaPars->repetitionTotalOffset = quotaPars->depart - pars->depart;
                         SUMOVehicle* const quotaVehicle = vehControl.buildVehicle(quotaPars, route, vtype, !MSGlobals::gCheckRoutes);
                         vehControl.addVehicle(quotaPars->id, quotaVehicle);
                         if (pars->departProcedure == DepartDefinition::GIVEN || pars->departProcedure == DepartDefinition::BEGIN) {
@@ -302,7 +370,7 @@ MSInsertionControl::determineCandidates(SUMOTime time) {
             }
             vtype = nullptr;
         }
-        if (time >= pars->repetitionEnd || pars->repetitionsDone >= scaledRepetitions) {
+        if (time >= flowEnd || pars->repetitionsDone >= scaledRepetitions) {
             i = myFlows.erase(i);
             MSRoute::checkDist(pars->routeid);
             delete pars;
@@ -387,11 +455,58 @@ MSInsertionControl::getPendingEmits(const MSLane* lane) {
 
 void
 MSInsertionControl::adaptIntermodalRouter(MSTransportableRouter& router) const {
-    // fill the public transport router with pre-parsed public transport lines
-    for (const Flow& f : myFlows) {
-        if (f.pars->line != "") {
-            ConstMSRoutePtr const route = MSRoute::dictionary(f.pars->routeid);
-            router.getNetwork()->addSchedule(*f.pars, route == nullptr ? nullptr : &route->getStops());
+    // Fill the public transport router with pre-parsed public transport lines.
+    for (const Flow& flow : myFlows) {
+        const auto& pars = *flow.pars;
+        if (pars.line.empty()) {
+            continue;
+        }
+        const auto service = getFlowRoute(pars);
+        if (!service.bounded) {
+            const auto route = MSRoute::dictionary(pars.routeid);
+            router.getNetwork()->addSchedule(pars, route == nullptr ? nullptr : &route->getStops());
+            continue;
+        }
+        const double scale = myVehicleControl.getScale() * flow.scale;
+        if (service.fixed == nullptr || service.fixed->mustReroute() || scale <= 0 || myMaxRandomDepartOffset > 0
+                || pars.repetitionProbability >= 0 || pars.repetitionOffset < 0
+                || pars.departEdgeProcedure == RouteIndexDefinition::RANDOM || pars.arrivalEdgeProcedure == RouteIndexDefinition::RANDOM
+                || (pars.departProcedure != DepartDefinition::GIVEN && pars.departProcedure != DepartDefinition::BEGIN)) {
+            continue;
+        }
+        const SUMOTime period = (SUMOTime)((double)pars.repetitionOffset / scale);
+        const auto scaledCount = getScaledRepetitionCount(pars.repetitionNumber, scale);
+        const auto skipped = pars.repetitionsDone - flow.index;
+        auto count = scaledCount == std::numeric_limits<long long int>::max() ? scaledCount : scaledCount - skipped;
+        const SUMOTime first = pars.depart - flow.timeOffset + pars.repetitionTotalOffset - period * flow.index;
+        if (pars.repetitionEnd != SUMOTime_MAX) {
+            const SUMOTime available = pars.repetitionEnd - flow.timeOffset - first;
+            if (available < 0) {
+                continue;
+            }
+            if (period > 0) {
+                count = MIN2<long long int>(count, available / period + 1);
+            }
+        }
+        if (count <= 0) {
+            continue;
+        }
+        auto schedule = pars;
+        schedule.depart = first;
+        schedule.repetitionNumber = period > 0 ? count : 1;
+        schedule.repetitionOffset = period;
+        for (auto& stop : schedule.stops) {
+            if (stop.until >= 0) {
+                stop.until += first - pars.depart;
+            }
+            if (stop.arrival >= 0) {
+                stop.arrival += first - pars.depart;
+            }
+        }
+        const auto bounded = buildBoundedPublicTransportSchedule(schedule, service.fixed->getEdges(),
+                             &service.fixed->getStops(), first, getStopPlacement);
+        if (bounded) {
+            router.getNetwork()->addSchedule(schedule, nullptr, &*bounded, 0);
         }
     }
 }
@@ -409,6 +524,9 @@ MSInsertionControl::saveState(OutputDevice& out) {
         out.writeAttr(SUMO_ATTR_ROUTE, flow.pars->routeid);
         out.writeAttr(SUMO_ATTR_DONE, flow.pars->repetitionsDone);
         out.writeAttr(SUMO_ATTR_INDEX, flow.index);
+        if (flow.timeOffset != 0) {
+            out.writeAttr(SUMO_ATTR_TIME, flow.pars->depart - flow.timeOffset);
+        }
         if (flow.pars->wasSet(VEHPARS_FORCE_REROUTE)) {
             out.writeAttr(SUMO_ATTR_REROUTE, true);
         }

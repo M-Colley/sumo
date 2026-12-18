@@ -485,6 +485,7 @@ RORouteHandler::closeRoute(const bool mayBeDisconnected) {
         for (int i = 0; i < myActiveRouteRepeat; i++) {
             myActiveRoute.insert(myActiveRoute.begin(), tmpEdges.begin(), tmpEdges.end());
             for (SUMOVehicleParameter::Stop stop : tmpStops) {
+                stop.index = STOP_INDEX_REPEAT;
                 if (stop.until > 0) {
                     if (myActiveRoutePeriod <= 0) {
                         const std::string description = myVehicleParameter != nullptr

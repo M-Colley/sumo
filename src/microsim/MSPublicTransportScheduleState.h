@@ -41,6 +41,7 @@ inline std::string write(const MSBaseVehicle& vehicle, bool saveSchedule) {
         if (!saveSchedule) {
             return "";
         }
+        fullSchedule.bounded = false;
         const auto& pars = vehicle.getParameter();
         // Use the resolved route so checkpointing cannot resample a route distribution.
         for (const auto& stop : vehicle.getRoute().getStops()) {
@@ -53,7 +54,8 @@ inline std::string write(const MSBaseVehicle& vehicle, bool saveSchedule) {
         schedule = &fullSchedule;
     }
     std::ostringstream state;
-    state << ' ' << schedule->stops.size() << std::setprecision(std::numeric_limits<double>::max_digits10);
+    state << ' ' << schedule->stops.size() << ' ' << schedule->bounded
+          << std::setprecision(std::numeric_limits<double>::max_digits10);
     for (const auto& call : schedule->stops) {
         const auto& stop = call.parameters;
         state << ' ' << std::quoted(stop.busstop) << ' ' << std::quoted(stop.lane)
@@ -75,10 +77,12 @@ inline std::unique_ptr<BoundedPublicTransportSchedule> read(std::istream& state,
         return nullptr;
     }
     int count;
-    if (!(state >> count) || count < 0) {
+    bool bounded;
+    if (!(state >> count >> bounded) || count < 0) {
         throw ProcessError(TL("Invalid public transport schedule in vehicle state."));
     }
     auto schedule = std::make_unique<BoundedPublicTransportSchedule>();
+    schedule->bounded = bounded;
     for (int index = 0; index < count; ++index) {
         BoundedPublicTransportSchedule::Stop call;
         auto& stop = call.parameters;

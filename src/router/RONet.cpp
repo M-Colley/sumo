@@ -570,6 +570,9 @@ RONet::addFlow(SUMOVehicleParameter* flow, const bool randomize) {
     const bool added = myFlows.add(flow->id, flow);
     if (added) {
         myHaveActiveFlows = true;
+        if (!flow->line.empty() && (flow->departEdge > 0 || flow->arrivalEdge >= 0)) {
+            myBoundedFlowStart.emplace(flow->id, flow->repetitionsDone);
+        }
     }
     return added;
 }
@@ -929,18 +932,72 @@ RONet::adaptIntermodalRouter(ROIntermodalRouter& router) {
     // fill the public transport router with pre-parsed public transport lines
     for (const auto& i : myInstance->myFlows) {
         if (i.second->line != "") {
-            const RORouteDef* const route = myInstance->getRouteDef(i.second->routeid);
-            const StopParVector* addStops = nullptr;
-            if (route != nullptr && route->getFirstRoute() != nullptr) {
-                addStops = &route->getFirstRoute()->getStops();
+            const auto& pars = *i.second;
+            const RORouteDef* const route = myInstance->getRouteDef(pars.routeid);
+            const auto firstRoute = route == nullptr ? nullptr : route->getFirstRoute();
+            if (firstRoute != nullptr && ROVehicle::hasScheduleBounds(pars, *firstRoute)) {
+                if (!route->isFixedRoute() || !ROVehicle::hasFixedScheduleBounds(pars)) {
+                    WRITE_WARNINGF(TL("Not using bounded public transport flow '%' without a fixed route and fixed bounds for routing persons."), pars.id);
+                    continue;
+                }
+                const long long int first = myInstance->myBoundedFlowStart.at(pars.id);
+                const auto addBounded = [&](SUMOTime depart, long long int firstIndex, long long int count) {
+                    SUMOVehicleParameter service = pars;
+                    const SUMOTime shift = depart - pars.depart;
+                    service.depart = depart;
+                    service.repetitionNumber = count;
+                    for (auto& stop : service.stops) {
+                        if (stop.until >= 0) {
+                            stop.until += shift;
+                        }
+                        if (stop.arrival >= 0) {
+                            stop.arrival += shift;
+                        }
+                    }
+                    const SUMOTime stopOffset = pars.routeid[0] == '!' ? shift : depart;
+                    const auto bounded = ROVehicle::buildBoundedSchedule(service, *firstRoute, *myInstance, stopOffset);
+                    if (bounded != nullptr) {
+                        router.getNetwork()->addSchedule(service, nullptr, bounded.get(), firstIndex);
+                    } else {
+                        WRITE_WARNINGF(TL("Cannot resolve the stops of bounded public transport flow '%' on its route."), pars.id);
+                    }
+                };
+                const auto pending = myInstance->myDepartures.find(pars.id);
+                if (!myInstance->myKeepFlows && pending != myInstance->myDepartures.end()) {
+                    // Use the departures already sampled for this flow.
+                    long long int index = first;
+                    for (; index < pars.repetitionsDone; ++index) {
+                        const auto actual = myInstance->myVehIDs.find(pars.id + "." + toString(index));
+                        if (actual != myInstance->myVehIDs.end() && actual->second >= 0) {
+                            addBounded(actual->second, index, 1);
+                        }
+                    }
+                    for (auto next = pending->second.rbegin(); next != pending->second.rend()
+                            && index < pars.repetitionNumber; ++next, ++index) {
+                        if (*next <= pars.repetitionEnd) {
+                            addBounded(*next, index, 1);
+                        }
+                    }
+                } else if (pars.repetitionProbability > 0 || pars.repetitionOffset < 0) {
+                    WRITE_WARNINGF(TL("Not using bounded public transport flow '%' with unscheduled departures for routing persons."), pars.id);
+                } else {
+                    addBounded(pars.depart + first * pars.repetitionOffset, first, pars.repetitionNumber - first);
+                }
+            } else {
+                router.getNetwork()->addSchedule(pars, firstRoute == nullptr ? nullptr : &firstRoute->getStops());
             }
-            router.getNetwork()->addSchedule(*i.second, addStops);
         }
     }
-    for (const RORoutable* const veh : myInstance->myPTVehicles) {
-        // add single vehicles with line attribute which are not part of a flow
-        // no need to add route stops here, they have been added to the vehicle before
-        router.getNetwork()->addSchedule(veh->getParameter());
+    for (const ROVehicle* const veh : myInstance->myPTVehicles) {
+        // Route stops have already been included by the vehicle.
+        const auto& pars = veh->getParameter();
+        const auto* bounded = veh->getBoundedSchedule();
+        const auto firstRoute = veh->getRouteDefinition()->getFirstRoute();
+        if (bounded != nullptr || firstRoute == nullptr || !ROVehicle::hasScheduleBounds(pars, *firstRoute)) {
+            router.getNetwork()->addSchedule(pars, nullptr, bounded);
+        } else {
+            WRITE_WARNINGF(TL("Not using bounded public transport vehicle '%' without a resolved stop schedule for routing persons."), pars.id);
+        }
     }
     // add access to transfer from walking to taxi-use
     if ((router.getCarWalkTransfer() & ModeChangeOptions::TAXI_PICKUP_ANYWHERE) != 0) {

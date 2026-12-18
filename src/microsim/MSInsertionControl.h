@@ -109,7 +109,7 @@ public:
      * @param[in] index The current index when loading this flow from a simulation state
      * @return whether it could be added (no other flow with the same id was present)
      */
-    bool addFlow(SUMOVehicleParameter* const pars, int index = -1);
+    bool addFlow(SUMOVehicleParameter* const pars, int index = -1, SUMOTime timeOffset = 0);
 
 
     /** @brief Returns the number of waiting vehicles
@@ -252,6 +252,8 @@ private:
         int index;
         /// @brief the type scaling of this flow. Negative value indicates inhomogenous type distribution
         double scale;
+        /// @brief Time subtracted from the original flow's absolute schedule on load.
+        SUMOTime timeOffset;
     };
 
     /// @brief Container for periodical vehicle parameters

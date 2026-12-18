@@ -40,6 +40,7 @@ struct BoundedPublicTransportSchedule {
         bool served;
     };
     std::vector<Stop> stops;
+    bool bounded = true;
 };
 
 /// @brief the public transport edge type connecting the stop edges
@@ -47,10 +48,10 @@ template<class E, class L, class N, class V>
 class PublicTransportEdge : public IntermodalEdge<E, L, N, V> {
 private:
     struct Schedule {
-        Schedule(const std::string& _id, const SUMOTime _begin, const long long int _repetitionNumber, const SUMOTime _period, const SUMOTime _travelTime)
-            : ids({
-            _id
-        }), begin(_begin), repetitionNumber(_repetitionNumber), period(_period), travelTime(_travelTime) {}
+        Schedule(const std::string& _id, const SUMOTime _begin, const long long int _repetitionNumber,
+                 const SUMOTime _period, const SUMOTime _travelTime, long long int _firstFlowIndex)
+            : ids({_id}), begin(_begin), repetitionNumber(MAX2(_repetitionNumber, 1ll)),
+              period(MAX2<SUMOTime>(_period, 1)), travelTime(_travelTime), firstFlowIndex(_firstFlowIndex) {}
         // the id of the vehicle or flow from which this schedule is generated
         std::vector<std::string> ids;
         const SUMOTime begin;
@@ -58,6 +59,8 @@ private:
         // the repetition period for a flow or -1 for a vehicle
         SUMOTime period;
         const SUMOTime travelTime;
+        // The first vehicle's index, or -1 for schedules using the original ID rules.
+        const long long int firstFlowIndex;
     };
 
 public:
@@ -90,12 +93,18 @@ public:
         return mySchedules.find(begin) != mySchedules.end();
     }
 
-    void addSchedule(const std::string id, const SUMOTime begin, const long long int repetitionNumber, const SUMOTime period, const SUMOTime travelTime) {
+    void addSchedule(const std::string id, const SUMOTime begin, const long long int repetitionNumber,
+                     const SUMOTime period, const SUMOTime travelTime, long long int firstFlowIndex = -1) {
+        // Keep schedules with explicit flow IDs separate from existing vehicle and flow schedules.
+        if (firstFlowIndex >= 0) {
+            mySchedules.emplace(begin, Schedule(id, begin, repetitionNumber, period, travelTime, firstFlowIndex));
+            return;
+        }
         // try to merge with existing vehicle or flow
         bool found = false;
         for (auto& it : mySchedules) {
             Schedule& s = it.second;
-            if (travelTime == s.travelTime) {
+            if (s.firstFlowIndex < 0 && travelTime == s.travelTime) {
                 if (repetitionNumber == -1 && s.repetitionNumber == 1) {
                     if (begin > s.begin) {
                         s.period = begin - s.begin;
@@ -112,7 +121,7 @@ public:
             }
         }
         if (!found) {
-            mySchedules.insert(std::make_pair(begin, Schedule(id, begin, MAX2(repetitionNumber, 1ll), MAX2<SUMOTime>(period, 1), travelTime)));
+            mySchedules.emplace(begin, Schedule(id, begin, repetitionNumber, period, travelTime, firstFlowIndex));
         }
     }
 
@@ -125,7 +134,7 @@ public:
                 break;
             }
             const SUMOTime offset = MAX2<SUMOTime>(0, step - s.begin);
-            int running = (int)(offset / s.period);
+            SUMOTime running = offset / s.period;
             if (offset % s.period != 0) {
                 running++;
             }
@@ -157,7 +166,7 @@ public:
                 break;
             }
             const SUMOTime offset = MAX2<SUMOTime>(0, step - s.begin);
-            int running = (int)(offset / s.period);
+            SUMOTime running = offset / s.period;
             if (offset % s.period != 0) {
                 running++;
             }
@@ -167,7 +176,9 @@ public:
                     minArrival = nextDepart + s.travelTime;
                     bestDepartTime = STEPS2TIME(nextDepart);
                     // see naming scheme inMSInsertionControl::determineCandidates()
-                    if (s.ids.size() == 1 || running >= (int)s.ids.size()) {
+                    if (s.firstFlowIndex >= 0) {
+                        intended = s.ids.front() + "." + toString(s.firstFlowIndex + running);
+                    } else if (s.ids.size() == 1 || running >= (long long int)s.ids.size()) {
                         intended = s.repetitionNumber == 1 ? s.ids[0] : s.ids[0] + "." + toString(running);
                     } else {
                         intended = s.ids[running];

@@ -5,6 +5,7 @@ set(utils_router_STAT_SRCS
    CarEdge.h
    PedestrianEdge.h
    PublicTransportEdge.h
+   BoundedPublicTransportSchedule.h
    StopEdge.h
    CCHGraph.h
    CCHMetricFamily.h

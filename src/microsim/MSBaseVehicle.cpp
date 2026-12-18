@@ -1809,7 +1809,7 @@ void
 MSBaseVehicle::addStops(const bool ignoreStopErrors, MSRouteIterator* searchStart, bool addRouteStops, bool initialRoute) {
     const bool boundedArrival = myParameter->arrivalEdge >= 0 && myParameter->arrivalEdge < (int)myRoute->size() - 1;
     const bool fromRouteStart = initialRoute && addRouteStops && !myRoute->mustReroute()
-                                && myParameter->repetitionNumber < 0 && myParameter->line != ""
+                                && myParameter->line != ""
                                 && (myCurrEdge != myRoute->begin() || boundedArrival);
     auto firstEdge = myRoute->begin();
     if (fromRouteStart) {
@@ -1827,7 +1827,8 @@ MSBaseVehicle::addStops(const bool ignoreStopErrors, MSRouteIterator* searchStar
             }
         }
     }
-    const SUMOTime untilOffset = myParameter->repetitionOffset > 0 ? myParameter->repetitionsDone * myParameter->repetitionOffset : 0;
+    const SUMOTime untilOffset = fromRouteStart && myParameter->repetitionNumber >= 0 ? myParameter->repetitionTotalOffset
+                               : (myParameter->repetitionOffset > 0 ? myParameter->repetitionsDone * myParameter->repetitionOffset : 0);
     for (const SUMOVehicleParameter::Stop& stop : myParameter->stops) {
         std::string errorMsg;
         if (!addStop(stop, errorMsg, untilOffset, searchStart, fromRouteStart) && !ignoreStopErrors) {

@@ -111,6 +111,13 @@ RORouteDef::preComputeCurrentRoute(SUMOAbstractRouter<ROEdge, ROVehicle>& router
         mh->informf(TL("Vehicle '%' is not allowed to arrive on edge '%'."), veh.getID(), myAlternatives[0]->getLast()->getID());
         return;
     }
+    if (veh.getBoundedSchedule() != nullptr) {
+        // The bounds and stop occurrences refer to the full declared route.
+        if (myAlternatives[myLastUsed]->isValid(veh, ignoreErrors)) {
+            myPrecomputed = myAlternatives[myLastUsed];
+        }
+        return;
+    }
     const bool skipTripRouting = (oc.exists("write-trips") && oc.getBool("write-trips")
                                   && RouteCostCalculator<RORoute, ROEdge, ROVehicle>::getCalculator().skipRouteCalculation());
     if ((myTryRepair && !skipTripRouting) || myUsingJTRR) {

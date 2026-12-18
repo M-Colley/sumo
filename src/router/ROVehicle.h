@@ -38,6 +38,7 @@ class OutputDevice;
 class ROEdge;
 class RORoute;
 class RONet;
+struct BoundedPublicTransportSchedule;
 class RORouteDef;
 
 
@@ -94,6 +95,22 @@ public:
         return MAX2(SUMOTime(0), getParameter().depart);
     }
 
+
+    /// @brief Whether the fixed route's schedule needs explicit bounds.
+    static bool hasScheduleBounds(const SUMOVehicleParameter& pars, const RORoute& route);
+
+    static bool hasFixedScheduleBounds(const SUMOVehicleParameter& pars) {
+        return pars.departEdgeProcedure != RouteIndexDefinition::RANDOM && pars.arrivalEdgeProcedure != RouteIndexDefinition::RANDOM;
+    }
+
+    /// @brief Bind the full route's calls for scheduling a bounded service.
+    static std::unique_ptr<BoundedPublicTransportSchedule> buildBoundedSchedule(
+        const SUMOVehicleParameter& pars, const RORoute& route, const RONet& net, SUMOTime routeStopTimeOffset,
+        const ROVehicle* veh = nullptr, MsgHandler* errorHandler = nullptr);
+
+    const BoundedPublicTransportSchedule* getBoundedSchedule() const {
+        return myBoundedSchedule.get();
+    }
 
     /// @brief information for mandatory edges
     struct Mandatory {
@@ -160,6 +177,9 @@ private:
 
     /// @brief Whether this vehicle has any jumps defined
     SUMOTime myJumpTime;
+
+    /// @brief The original calls and active legs of a bounded scheduled vehicle.
+    std::unique_ptr<BoundedPublicTransportSchedule> myBoundedSchedule;
 
     /// @brief map of all routes that were already saved with a name
     static std::map<ConstROEdgeVector, std::string> mySavedRoutes;

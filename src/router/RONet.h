@@ -593,10 +593,13 @@ private:
     ContainerMap myContainers;
 
     /// @brief vehicles to keep for public transport routing
-    std::vector<const RORoutable*> myPTVehicles;
+    std::vector<const ROVehicle*> myPTVehicles;
 
     /// @brief Departure times for randomized flows
     std::map<std::string, std::vector<SUMOTime> > myDepartures;
+
+    /// @brief The first retained repetition of a bounded flow after applying --begin.
+    std::map<std::string, long long int> myBoundedFlowStart;
 
     /// @brief traffic assignment zones with sources and sinks
     std::map<std::string, std::pair<std::vector<std::string>, std::vector<std::string> > > myDistricts;

@@ -105,6 +105,10 @@ public:
     const ROEdge* getOrigin() const;
     const ROEdge* getDestination() const;
 
+    bool isFixedRoute() const {
+        return !myMayBeDisconnected && myAlternatives.size() == 1;
+    }
+
     std::shared_ptr<const RORoute> getFirstRoute() const {
         if (myAlternatives.empty()) {
             return nullptr;

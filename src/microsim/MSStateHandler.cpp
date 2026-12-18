@@ -116,6 +116,7 @@ MSStateHandler::MSStateHandler(const std::string& file, const SUMOTime offset) :
     myRemoved(0),
     myMesoEventCounter(-1),
     myFlowIndex(-1),
+    myFlowTimeOffset(0),
     myConstrainedSignal(nullptr) {
     myAmLoadingState = true;
     const std::vector<std::string> vehIDs = OptionsCont::getOptions().getStringVector("load-state.remove-vehicles");
@@ -309,6 +310,8 @@ MSStateHandler::myStartElement(int element, const SUMOSAXAttributes& attrs) {
             pars->repetitionsDone = attrs.get<int>(SUMO_ATTR_DONE, pars->id.c_str(), ok);
             pars->repetitionTotalOffset = attrs.getOptSUMOTimeReporting(SUMO_ATTR_NEXT, pars->id.c_str(), ok, 0);
             myFlowIndex = attrs.getInt(SUMO_ATTR_INDEX);
+            const SUMOTime savedDeparture = attrs.getOpt<SUMOTime>(SUMO_ATTR_TIME, pars->id.c_str(), ok, pars->depart);
+            myFlowTimeOffset = pars->depart - savedDeparture + myOffset;
             myVehicleParameter = pars;
             break;
         }
@@ -537,7 +540,7 @@ MSStateHandler::myEndElement(int element) {
             break;
         }
         case SUMO_TAG_FLOWSTATE: {
-            MSNet::getInstance()->getInsertionControl().addFlow(myVehicleParameter, myFlowIndex);
+            MSNet::getInstance()->getInsertionControl().addFlow(myVehicleParameter, myFlowIndex, myFlowTimeOffset);
             myVehicleParameter = nullptr;
             break;
         }

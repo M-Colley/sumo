@@ -32,6 +32,7 @@
 #include <utils/options/OptionsCont.h>
 #include <utils/common/iodevices/OutputDevice.h>
 #include <utils/sysframe/XMLHelpers.h>
+#include <utils/router/BoundedPublicTransportSchedule.h>
 #include "RORouteDef.h"
 #include "RORoute.h"
 #include "ROHelper.h"
@@ -56,14 +57,59 @@ ROVehicle::ROVehicle(const SUMOVehicleParameter& pars,
     myRoute(route),
     myJumpTime(-1) {
     getParameter().stops.clear();
-    if (route != nullptr && route->getFirstRoute() != nullptr) {
-        for (StopParVector::const_iterator s = route->getFirstRoute()->getStops().begin(); s != route->getFirstRoute()->getStops().end(); ++s) {
-            addStop(*s, net, errorHandler);
+    const auto firstRoute = route == nullptr ? nullptr : route->getFirstRoute();
+    if (firstRoute != nullptr && route->isFixedRoute() && hasScheduleBounds(pars, *firstRoute) && hasFixedScheduleBounds(pars)) {
+        // Named route copies already contain the vehicle's stop-time offset.
+        myBoundedSchedule = buildBoundedSchedule(pars, *firstRoute, *net, 0, this, errorHandler);
+        if (myBoundedSchedule == nullptr) {
+            if (errorHandler != nullptr) {
+                errorHandler->informf(TL("Cannot resolve the stops of bounded public transport vehicle '%' on its route."), pars.id);
+            }
+            return;
+        }
+        for (const auto& stop : myBoundedSchedule->stops) {
+            if (stop.served) {
+                addStop(stop.parameters, net, errorHandler);
+            }
+        }
+        return;
+    }
+    if (firstRoute != nullptr) {
+        for (const auto& stop : firstRoute->getStops()) {
+            addStop(stop, net, errorHandler);
         }
     }
     for (StopParVector::const_iterator s = pars.stops.begin(); s != pars.stops.end(); ++s) {
         addStop(*s, net, errorHandler);
     }
+}
+
+
+bool
+ROVehicle::hasScheduleBounds(const SUMOVehicleParameter& pars, const RORoute& route) {
+    return !pars.line.empty()
+           && (!hasFixedScheduleBounds(pars) || pars.departEdge > 0
+               || (pars.arrivalEdge >= 0 && pars.arrivalEdge < (int)route.getNormalEdges().size() - 1));
+}
+
+
+std::unique_ptr<BoundedPublicTransportSchedule>
+ROVehicle::buildBoundedSchedule(const SUMOVehicleParameter& pars, const RORoute& route, const RONet& net,
+                                SUMOTime routeStopTimeOffset, const ROVehicle* veh, MsgHandler* errorHandler) {
+    const auto resolveStop = [&net, veh, errorHandler](const SUMOVehicleParameter::Stop& stop) {
+        const ROEdge* edge = net.getEdge(stop.edge);
+        if (edge == nullptr) {
+            return RouteStopPlacement<ROEdge>{nullptr, nullptr, nullptr};
+        }
+        const bool allowed = veh == nullptr || !edge->prohibits(veh);
+        if (!allowed && errorHandler != nullptr) {
+            errorHandler->informf(TL("Stop edge '%' does not allow vehicle '%'."), edge->getID(), veh->getID());
+        }
+        return RouteStopPlacement<ROEdge>{edge, edge->getNormalBefore(), edge->isInternal() ? edge->getNormalAfter() : nullptr, allowed};
+    };
+    auto schedule = buildBoundedPublicTransportSchedule(pars, route.getNormalEdges(), &route.getStops(),
+                    routeStopTimeOffset, resolveStop);
+    return schedule ? std::make_unique<BoundedPublicTransportSchedule>(std::move(*schedule)) : nullptr;
 }
 
 
@@ -79,7 +125,7 @@ ROVehicle::addStop(const SUMOVehicleParameter::Stop& stopPar, const RONet* net, 
     }
     // where to insert the stop
     StopParVector::iterator iter = getParameter().stops.begin();
-    if (stopPar.index == STOP_INDEX_END || stopPar.index >= static_cast<int>(getParameter().stops.size())) {
+    if (stopPar.index == STOP_INDEX_END || stopPar.index == STOP_INDEX_REPEAT || stopPar.index >= static_cast<int>(getParameter().stops.size())) {
         if (getParameter().stops.size() > 0) {
             iter = getParameter().stops.end();
         }
@@ -141,7 +187,7 @@ ROVehicle::computeRoute(const RORouterProvider& provider,
         return;
     }
     // check whether we have to evaluate the route for not containing loops
-    if (removeLoops) {
+    if (removeLoops && myBoundedSchedule == nullptr) {
         const ROEdge* requiredStart = (getParameter().departPosProcedure == DepartPosDefinition::GIVEN
                                        || getParameter().departLaneProcedure == DepartLaneDefinition::GIVEN ? current->getEdgeVector().front() : 0);
         const ROEdge* requiredEnd = (getParameter().arrivalPosProcedure == ArrivalPosDefinition::GIVEN
