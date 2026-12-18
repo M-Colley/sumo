@@ -1461,6 +1461,12 @@ public:
     }
 
 
+    /// @brief Record that the OSM placement tag translated both geometry endpoints laterally.
+    void setOSMPlacementShift() {
+        myOSMPlacementAtStart = true;
+        myOSMPlacementAtEnd = true;
+    }
+
     /// @brief set the routingType for this edge
     void setRoutingType(const std::string& routingType) {
         myRoutingType = routingType;
@@ -1904,6 +1910,10 @@ private:
 
     /// @brief True when way metadata excludes this edge from inferred roundabouts.
     bool myRoundaboutGuessExcluded = false;
+
+    /// @brief Whether an OSM placement tag shifted each geometry endpoint.
+    bool myOSMPlacementAtStart = false;
+    bool myOSMPlacementAtEnd = false;
 
     /// @brief The routing type of the edge
     std::string myRoutingType;

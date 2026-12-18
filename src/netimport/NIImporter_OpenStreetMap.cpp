@@ -964,6 +964,9 @@ NIImporter_OpenStreetMap::insertEdge(Edge* e, int index, NBNode* from, NBNode* t
         NBEdge* nbe = new NBEdge(id, from, to, type, speed, NBEdge::UNSPECIFIED_FRICTION, numLanesForward, tc.getEdgeTypePriority(type),
                                  forwardWidth, NBEdge::UNSPECIFIED_OFFSET, shape, lsf,
                                  StringUtils::escapeXML(streetName), origID, true);
+        if (applyPlacement && fabs(placementOffset) > POSITION_EPS) {
+            nbe->setOSMPlacementShift();
+        }
         if (markOSMDirection) {
             nbe->setParameter(NBTrafficLightDefinition::OSM_DIRECTION, "forward");
         }

@@ -6,3 +6,6 @@ no_internal_links
 
 # with geometry removal (preserves lateral offset steps, merges matching offsets)
 geometry_remove
+
+# Keep connector length when crossed and aligned lanes share an internal edge
+shared_crossed_lanes

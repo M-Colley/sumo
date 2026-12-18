@@ -163,6 +163,8 @@ if (GNU_COMPILER OR CLANG_COMPILER)
     if (GNU_COMPILER)
         # see https://stackoverflow.com/questions/23499909/adjust-variable-tracking-assignment-length
         add_compile_options(--param=max-vartrack-size=5000000)
+        # false positives from inlined std::vector code (e.g. in MSLane.cpp and the SWIG wrappers)
+        add_compile_options(-Wno-free-nonheap-object)
         if (CMAKE_CXX_COMPILER_VERSION VERSION_GREATER 9.9 AND CMAKE_SYSTEM_PROCESSOR MATCHES "aarch64|arm64")
             # see the last bulletpoint about ABI at https://gcc.gnu.org/gcc-10/changes.html#cxx
             add_compile_options(-Wno-psabi)
@@ -276,16 +278,6 @@ if (MSVC AND ENABLE_PYTHON_BINDINGS)
     if (${_is_python64} STREQUAL "False" OR NOT ${CMAKE_MODULE_LINKER_FLAGS} STREQUAL "/machine:x64")
         message(WARNING "Python language bindings are only supported for 64 bit.")
         set(ENABLE_PYTHON_BINDINGS OFF)
-    endif()
-    if (NOT Python_LIBRARY_DEBUG)
-        # Debug builds define Py_DEBUG (via _DEBUG), which needs the debug Python library
-        if (CMAKE_CONFIGURATION_TYPES)
-            message(WARNING "Did not find Python debug library. Python bindings will not be built in Debug configuration. "
-                            "Please reinstall your Python and enable the Python debug binaries in the installer.")
-        elseif (CMAKE_BUILD_TYPE STREQUAL "Debug")
-            message(WARNING "Did not find Python debug library. Please reinstall your Python and enable the Python debug binaries in the installer.")
-            set(ENABLE_PYTHON_BINDINGS OFF)
-        endif()
     endif()
 endif()
 

@@ -340,6 +340,8 @@ NBEdge::NBEdge(const std::string& id, NBNode* from, NBNode* to, const NBEdge* tp
     myIsOffRamp(false),
     myIsBidi(tpl->myIsBidi),
     myRoundaboutGuessExcluded(tpl->myRoundaboutGuessExcluded),
+    myOSMPlacementAtStart(from == tpl->myTo ? tpl->myOSMPlacementAtEnd : tpl->myOSMPlacementAtStart),
+    myOSMPlacementAtEnd(to == tpl->myFrom ? tpl->myOSMPlacementAtStart : tpl->myOSMPlacementAtEnd),
     myIndex(-1) {
     init(numLanes > 0 ? numLanes : tpl->getNumLanes(), myGeom.size() > 0, "");
     for (int i = 0; i < getNumLanes(); i++) {
@@ -1765,6 +1767,8 @@ NBEdge::buildInnerEdges(const NBNode& n, int noInternalNoSplits, int& linkIndex,
     int internalLaneIndex = 0;
     int numLanes = 0; // number of lanes that share the same edge
     double lengthSum = 0; // total shape length of all lanes that share the same edge
+    int placementLanes = 0;
+    double placementReduction = 0;
     int avoidedIntersectingLeftOriginLane = std::numeric_limits<int>::max();
     bool averageLength = true;
     double maxCross = 0.;
@@ -1784,9 +1788,12 @@ NBEdge::buildInnerEdges(const NBNode& n, int noInternalNoSplits, int& linkIndex,
             edgeIndex = linkIndex;
             toEdge = con.toEdge;
             internalLaneIndex = 0;
-            maxCross = MAX2(maxCross, assignInternalLaneLength(i, numLanes, lengthSum, averageLength));
+            const double sharedLength = placementLanes == numLanes ? lengthSum - placementReduction : lengthSum;
+            maxCross = MAX2(maxCross, assignInternalLaneLength(i, numLanes, sharedLength, averageLength));
             numLanes = 0;
             lengthSum = 0;
+            placementLanes = 0;
+            placementReduction = 0;
         }
         averageLength = !isTurn || joinTurns; // legacy behavior
         SVCPermissions conPermissions = getPermissions(con.fromLane) & con.toEdge->getPermissions(con.toLane);
@@ -2055,22 +2062,29 @@ NBEdge::buildInnerEdges(const NBNode& n, int noInternalNoSplits, int& linkIndex,
         if (con.customLength != UNSPECIFIED_LOADED_LENGTH) {
             // split length proportionally
             lengthSum += (shapeLength != 0 ? firstLength / shapeLength : 1) * con.customLength;
-        } else if (n.getShape().area() <= POSITION_EPS && dir == LinkDirection::STRAIGHT && !con.haveVia && con.customShape.empty()) {
-            // ignore purely lateral displacement (e.g. from OSM placement=*) at zero-area straight continuations (#20780)
-            const Position delta = shape.back() - shape.front();
-            const double angle = getLaneShape(con.fromLane).angleAt2D(-2);
-            const double longitudinal = delta.x() * cos(angle) + delta.y() * sin(angle);
-            const double lateral = fabs(-delta.x() * sin(angle) + delta.y() * cos(angle));
-            if (lateral > POSITION_EPS) {
-                lengthSum += MIN2(firstLength, hypot(fabs(longitudinal), delta.z()));
-            } else {
-                lengthSum += firstLength;
-            }
         } else {
             lengthSum += firstLength;
+            if ((myOSMPlacementAtEnd || con.toEdge->myOSMPlacementAtStart)
+                    && n.getShape().area() <= POSITION_EPS && dir == LinkDirection::STRAIGHT
+                    && !con.haveVia && con.customShape.empty()) {
+                const Position delta = shape.back() - shape.front();
+                const Position edgeDelta = con.toEdge->getGeometry().front() - getGeometry().back();
+                const double angle = getLaneShape(con.fromLane).angleAt2D(-2);
+                const double sinAngle = sin(angle);
+                const double cosAngle = cos(angle);
+                const double longitudinal = delta.x() * cosAngle + delta.y() * sinAngle;
+                const double lateral = -delta.x() * sinAngle + delta.y() * cosAngle;
+                const double edgeLateral = -edgeDelta.x() * sinAngle + edgeDelta.y() * cosAngle;
+                if (fabs(lateral) > POSITION_EPS && fabs(lateral - edgeLateral) <= POSITION_EPS) {
+                    // Apply the reduction only when every connector sharing this length follows the edge shift.
+                    placementReduction += MAX2(0., firstLength - hypot(longitudinal, delta.z()));
+                    placementLanes++;
+                }
+            }
         }
     }
-    return MAX2(maxCross, assignInternalLaneLength(myConnections.end(), numLanes, lengthSum, averageLength));
+    const double sharedLength = placementLanes == numLanes ? lengthSum - placementReduction : lengthSum;
+    return MAX2(maxCross, assignInternalLaneLength(myConnections.end(), numLanes, sharedLength, averageLength));
 }
 
 
@@ -4084,23 +4098,24 @@ NBEdge::expandableBy(NBEdge* possContinuation, std::string& reason) const {
         return true;
     }
     const double maxJunctionSize = OptionsCont::getOptions().getFloat("geometry.remove.max-junction-size");
-    const double junctionSize = myGeom.back().distanceTo2D(possContinuation->myGeom.front());
-    if (maxJunctionSize >= 0) {
-        if (junctionSize > maxJunctionSize + POSITION_EPS) {
+    const bool checkPlacement = myOSMPlacementAtEnd || possContinuation->myOSMPlacementAtStart;
+    if (maxJunctionSize >= 0 || checkPlacement) {
+        const double junctionSize = myGeom.back().distanceTo2D(possContinuation->myGeom.front());
+        if (maxJunctionSize >= 0 && junctionSize > maxJunctionSize + POSITION_EPS) {
             reason = "junction size (" + toString(junctionSize) + ") > max-junction-size (" + toString(maxJunctionSize) + ")";
             return false;
         }
-    }
-    // do not join edges across a lateral offset step (e.g. from OSM placement=*)
-    if (junctionSize > POSITION_EPS) {
-        const double angle = myGeom.angleAt2D(-2);
-        if (fabs(GeomHelper::angleDiff(angle, possContinuation->myGeom.angleAt2D(0))) < DEG2RAD(45)) {
-            const Position delta = possContinuation->myGeom.front() - myGeom.back();
-            const double longitudinal = delta.x() * cos(angle) + delta.y() * sin(angle);
-            const double lateral = fabs(-delta.x() * sin(angle) + delta.y() * cos(angle));
-            if (lateral > POSITION_EPS && lateral > fabs(longitudinal)) {
-                reason = "lateral offset (" + toString(lateral) + ")";
-                return false;
+        // Preserve discontinuities caused by OSM placement=* on straight continuations.
+        if (checkPlacement && junctionSize > POSITION_EPS) {
+            const double angle = myGeom.angleAt2D(-2);
+            if (fabs(GeomHelper::angleDiff(angle, possContinuation->myGeom.angleAt2D(0))) < DEG2RAD(45)) {
+                const Position delta = possContinuation->myGeom.front() - myGeom.back();
+                const double longitudinal = delta.x() * cos(angle) + delta.y() * sin(angle);
+                const double lateral = fabs(-delta.x() * sin(angle) + delta.y() * cos(angle));
+                if (lateral > POSITION_EPS && lateral > fabs(longitudinal)) {
+                    reason = "lateral offset (" + toString(lateral) + ")";
+                    return false;
+                }
             }
         }
     }
@@ -4198,6 +4213,7 @@ NBEdge::append(NBEdge* e) {
     updateRemovedNodes(e->getParameter(SUMO_PARAM_REMOVED_NODES));
     // set the node
     myTo = e->myTo;
+    myOSMPlacementAtEnd = e->myOSMPlacementAtEnd;
     myTurnSignTarget = e->myTurnSignTarget;
     myToBorder = e->myToBorder;
     mergeParameters(e->getParametersMap());
@@ -4968,10 +4984,20 @@ NBEdge::getFinalLength() const {
     if (OptionsCont::getOptions().getBool("no-internal-links") && !hasLoadedLength()) {
         // use length to junction center even if a modified geometry was given
         PositionVector geom = cutAtIntersection(myGeom);
-        if (getToNode()->getShape().area() > POSITION_EPS || geom.back().distanceTo2D(myGeom.back()) > POSITION_EPS) {
+        // Keep longitudinal and vertical distance to the junction centre even at zero-area nodes.
+        const auto includeCenter = [this](const NBNode* node, const Position& point, const Position& end,
+                                          int segment, bool hasPlacement) {
+            if (!hasPlacement || node->getShape().area() > POSITION_EPS || point.distanceTo2D(end) > POSITION_EPS) {
+                return true;
+            }
+            const Position delta = node->getCenter() - point;
+            const double angle = myGeom.angleAt2D(segment);
+            return hypot(delta.x() * cos(angle) + delta.y() * sin(angle), delta.z()) > POSITION_EPS;
+        };
+        if (includeCenter(getToNode(), geom.back(), myGeom.back(), -2, myOSMPlacementAtEnd)) {
             geom.push_back_noDoublePos(getToNode()->getCenter());
         }
-        if (getFromNode()->getShape().area() > POSITION_EPS || geom.front().distanceTo2D(myGeom.front()) > POSITION_EPS) {
+        if (includeCenter(getFromNode(), geom.front(), myGeom.front(), 0, myOSMPlacementAtStart)) {
             geom.push_front_noDoublePos(getFromNode()->getCenter());
         }
         result = geom.length();
