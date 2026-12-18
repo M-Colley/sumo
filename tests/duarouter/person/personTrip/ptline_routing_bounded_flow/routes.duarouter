@@ -1,27 +1,16 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<!-- generated on 2026-12-18T17:22:59.048065+00:00 by Eclipse SUMO duarouter v1_29_0+0664-55291da97
-This data file and the accompanying materials
-are made available under the terms of the Eclipse Public License v2.0
-which accompanies this distribution, and is available at
-http://www.eclipse.org/legal/epl-v20.html
-This file may also be made available under the following Secondary
-Licenses when the conditions for such availability set forth in the Eclipse
-Public License 2.0 are satisfied: GNU General Public License, version 2
-or later which is available at
-https://www.gnu.org/licenses/old-licenses/gpl-2.0-standalone.html
-SPDX-License-Identifier: EPL-2.0 OR GPL-2.0-or-later
+<!-- generated on 2026-12-18T16:15:09.747921+00:00 by Eclipse SUMO duarouter v1.29.0-0000000000
 <duarouterConfiguration xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/duarouterConfiguration.xsd">
 
     <input>
-        <net-file value="$TEXTTEST_HOME/duarouter/person/personTrip/pt_looped_need_transfer2/input_net.net.xml"/>
-        <additional-files value="$TEXTTEST_HOME/duarouter/person/personTrip/pt_looped_need_transfer2/input_additional.add.xml"/>
+        <net-file value="input_net.net.xml"/>
+        <additional-files value="input_additional.add.xml"/>
         <route-files value="input_routes.rou.xml"/>
     </input>
 
     <output>
         <output-file value="routes.rou.xml"/>
-        <write-license value="true"/>
     </output>
 
     <processing>
@@ -30,31 +19,20 @@ SPDX-License-Identifier: EPL-2.0 OR GPL-2.0-or-later
         <persontrip.walkfactor value="0.05"/>
     </processing>
 
-    <report>
-        <xml-validation value="never"/>
-        <no-step-log value="true"/>
-    </report>
-
 </duarouterConfiguration>
 -->
 
 <routes xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/routes_file.xsd">
     <person id="inside_first" depart="1.00" departPos="35.00">
-        <ride from="a" busStop="bs_1" intended="short.0" depart="30.00"/>
+        <ride from="a" busStop="bs_1" intended="short.0" depart="150.00"/>
     </person>
     <person id="outside" depart="1.00" departPos="36.00">
-        <ride from="c" busStop="bs_3" intended="short.0" depart="110.00"/>
+        <ride from="c" busStop="bs_3" intended="full" depart="365.00"/>
     </person>
     <flow id="short" begin="10.00" end="150.00" period="70" departEdge="4" arrivalEdge="5" line="L">
         <route edges="a b c d a b c d"/>
-        <stop busStop="bs_0" until="30.00"/>
-        <stop busStop="bs_1" until="65.00"/>
-        <stop busStop="bs_2" until="110.00"/>
-        <stop busStop="bs_3" until="140.00"/>
-        <stop busStop="bs_0" until="150.00"/>
+        <stop busStop="bs_0" index="1" until="150.00"/>
         <stop busStop="bs_1" until="185.00"/>
-        <stop busStop="bs_2" until="230.00"/>
-        <stop busStop="bs_3" until="260.00"/>
     </flow>
     <person id="inside_second" depart="171.00" departPos="35.00">
         <ride from="a" busStop="bs_1" intended="short.1" depart="220.00"/>

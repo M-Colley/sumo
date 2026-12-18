@@ -1,3 +1,0 @@
-[run_dependent_text]
-# Preserve the pre-fix assertion across different checkout paths and Python versions.
-errors:^Traceback \(most recent call last\):{[->}^AssertionError:
