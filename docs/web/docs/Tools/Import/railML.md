@@ -52,6 +52,8 @@ The importer creates both directions of every track. `mainDir` is only a preferr
 
 The importer follows the railML connections explicitly instead of letting netconvert guess them. Tracks that continue straight at a switch are joined, and switches and crossings within a track are connected according to their definition: `simpleCrossing` passes straight, `simpleSwitchCrossing` follows only its declared connections, `doubleSwitchCrossing` connects all sides, and connections with `passable="false"` are omitted.
 
+Use `--gradient-elevation` to represent gradient changes as elevation points on the track shape. Compatible changes add no edge splits, and stops can span those changes. Surveyed elevations constrain the model. The importer keeps an explicit edge grade where the surveyed heights or connected tracks require a different elevation difference.
+
 The speed of a `speedChange` is applied per direction. `vMax="end"` and the pre-2.3 value `999.9` restore the speed valid before the restriction. A track whose speed is not defined at its start inherits the speed at the end of the preceding track. Use `--train-category` to select the speed of a train category from the `infraAttributes` that `profileRef` refers to (`max` uses the maximum).
 
 Tracks, signals, and speed changes with a `states/state` that is `disabled` or whose `status` is not in `--states` (default `operational`) are skipped, together with their connections. Use `--date` to evaluate temporal restrictions of states (`startDateTime`/`endDateTime` or `operatingPeriodRef`) for a day (`YYYYMMDD`) or a moment (`YYYYMMDDTHH:MM[:SS]`). Without it, states with temporal restrictions are ignored. A state with `from` and `to` closes only that part of the track.

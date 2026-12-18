@@ -662,7 +662,8 @@ NBEdgeCont::splitAt(NBDistrictCont& dc,
     // build the new edges' geometries
     double geomPos = pos;
     if (edge->hasLoadedLength()) {
-        geomPos = edge->getGeometry().nearest_offset_to_point2D(node->getPosition());
+        // Use the same 3D arc length as the geometry split.
+        geomPos = edge->getGeometry().nearest_offset_to_point25D(node->getPosition());
         if (geomPos <= 0) {
             geomPos = pos * edge->getGeometry().length() / edge->getLoadedLength();
         }

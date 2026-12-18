@@ -25,6 +25,8 @@ import sys
 import subprocess
 from bisect import bisect_left, bisect_right
 from collections import defaultdict
+from contextlib import redirect_stdout, redirect_stderr
+from copy import copy
 from datetime import datetime, timedelta
 from functools import lru_cache
 import pyproj
@@ -40,6 +42,7 @@ if 'SUMO_HOME' in os.environ:
     sys.path.append(os.path.join(os.environ['SUMO_HOME'], 'tools'))
 import sumolib  # noqa
 import railml_common
+from railml_elevation import TrackElevation, makeElevationPlan
 from sumolib.miscutils import euclidean
 from sumolib.xml import parse, quoteattr
 import randomTrips
@@ -97,6 +100,8 @@ def get_parser(date_default=None, **kwargs):
                     help="evaluate the temporal validity of states (startDateTime/endDateTime or operatingPeriodRef) "
                     "for the given 'YYYYMMDD' (the whole day) or 'YYYYMMDDTHH:MM[:SS]' (a moment); "
                     "without it (or with any other value, e.g. the timetable keywords) the temporal restrictions are ignored")
+    op.add_argument("--gradient-elevation", action="store_true",
+                    help="Use 3D track shapes for gradients where they agree with junction and surveyed elevations")
     op.add_argument("--bidi", action="store_true",
                     default=False, help="make all tracks bidirectional")
     op.add_argument("--no-shunting", action="store_true", dest="noShunting",
@@ -1291,7 +1296,7 @@ def getVerticalCRS(code):
     return crs.datum.name, axis.unit_conversion_factor * (-1 if axis.direction == "down" else 1)
 
 
-def getGeoTrackShape(track, posCoords, geoMappings):
+def getGeoTrackHeights(track, posCoords, geoMappings):
     heights = {}
     datums = set()
     for (pos, _), mapping in zip(posCoords, geoMappings):
@@ -1314,14 +1319,20 @@ def getGeoTrackShape(track, posCoords, geoMappings):
                 continue
             datums.add(datum)
             height *= factor
-        heights[pos] = (height,)
+        heights[pos] = height
 
     if len(datums) > 1:
         print("Ignoring heights in track '%s' with multiple vertical datums." % track.id, file=sys.stderr)
-    elif heights:
+        return {}
+    return heights
+
+
+def getGeoTrackShape(posCoords, heights):
+    if heights:
         # Fill unsurveyed shape points along the track's linear reference.
         positions, values = zip(*sorted(heights.items()))
-        return [coord + interpolateTrackPosition(pos, positions, values) for pos, coord in posCoords]
+        samples = [(z,) for z in values]
+        return [coord + interpolateTrackPosition(pos, positions, samples) for pos, coord in posCoords]
     return [coord for _, coord in posCoords]
 
 
@@ -1471,7 +1482,16 @@ def getStopPositions(options, track, direction, endPos):
         return track.length - endPos + shift
 
 def main(options):
+    if not options.gradient_elevation:
+        return writeInfrastructure(options)
+    with open(os.devnull, "w") as discard, redirect_stdout(discard), redirect_stderr(discard):
+        tracks, nodePositions, useGeo = writeInfrastructure(copy(options), collectElevations=True)
+    if not any(profile.gradients for profile in tracks.values()):
+        return writeInfrastructure(options)
+    return writeInfrastructure(options, elevations=makeElevationPlan(tracks, nodePositions, useGeo))
 
+
+def writeInfrastructure(options, collectElevations=False, elevations=None):
     ocps = parseOCPs(options)
     options.speedProfiles = parseSpeedProfiles(options)
     con2Node, trackRelations, con2End, conRefs, endTerminalCon, switchBranchOrientation, midCons, blocked, crossingThrough, doubleCrossings, crossingCons = parseConnections(options)
@@ -1491,8 +1511,15 @@ def main(options):
             nodePositions = computeNodePositions(options, trackOffsets)
         poiAttrs = ['x', 'y']
 
-    with (sumolib.openz(options.edg, 'w') as fedg, sumolib.openz(options.nod, 'w') as fnod, sumolib.openz(options.con, 'w') as fcon,
-          sumolib.openz(options.poi, 'w') as fpoi, sumolib.openz(options.stp_unsplit, 'w') as fstp):
+    discard = os.devnull if collectElevations else None
+    profiles = {}
+    gradeOverrides = {}
+    elevatedNodes = elevations.junctions.copy() if elevations else {}
+    with (sumolib.openz(discard or options.edg, 'w') as fedg,
+          sumolib.openz(discard or options.nod, 'w') as fnod,
+          sumolib.openz(discard or options.con, 'w') as fcon,
+          sumolib.openz(discard or options.poi, 'w') as fpoi,
+          sumolib.openz(discard or options.stp_unsplit, 'w') as fstp):
         sumolib.writeXMLHeader(fedg, root="edges", options=options)
         sumolib.writeXMLHeader(fnod, root="nodes", options=options)
         sumolib.writeXMLHeader(fcon, root="connections", options=options)
@@ -1589,18 +1616,23 @@ def main(options):
 
                 shape = []  # edge shape
                 posCoords = []  # reference point for computing orthogonal shapes (roads & rivers)
+                measurements = {}
+                elevationCoords = {}
                 if useGeo:
                     geoMappings = track.trackElements[0].geoMappings[0].geoMapping
                     for geoMapping in geoMappings:
                         lonLat = getCoordinate(geoMapping, options.scale, useGeo, trackOffset)
                         posCoords.append((float(geoMapping.pos), lonLat))
-                    shape = getGeoTrackShape(track, posCoords, geoMappings)
+                    measurements = getGeoTrackHeights(track, posCoords, geoMappings)
+                    shape = getGeoTrackShape(posCoords, measurements)
                     posCoords.sort()
                 elif vis is not None:
                     for te in getAllElements(track):
                         if te.id in nodePositions:
                             pos = te.abspos if te.abspos is not None else te.pos
                             posCoords.append((float(pos) * options.scale, nodePositions[te.id]))
+                            if collectElevations and te.pos is not None:
+                                elevationCoords[float(te.pos)] = nodePositions[te.id]
                     posCoords.sort()
                     if len(posCoords) > 1:
                         # elements at the same pos may be drawn at different coordinates:
@@ -1656,10 +1688,13 @@ def main(options):
                             else:
                                 fromNode = fromNode2
 
-                if fromNode not in usedNodes or fromNode == trackBegin.id:
-                    usedNodes[fromNode] = shape[0]
-                if toNode not in usedNodes or toNode == trackEnd.id:
-                    usedNodes[toNode] = shape[-1]
+                for nodeID, ownID, pos, coord in (
+                        (fromNode, trackBegin.id, startOffset, shape[0]),
+                        (toNode, trackEnd.id, endOffset, shape[-1])):
+                    if nodeID not in usedNodes or nodeID == ownID:
+                        if collectElevations:
+                            coord = coord[:2] + ((measurements[pos],) if pos in measurements else ())
+                        usedNodes[nodeID] = coord
 
                 for terminal, nodeID in ((trackBegin, fromNode), (trackEnd, toNode)):
                     setNodeName(nodeID, elementNames.get(terminal.id), 0)
@@ -1674,7 +1709,10 @@ def main(options):
                 signalDir = dict()  # id -> dir
                 speedChanges = defaultdict(list)  # dir -> [(pos, speed), ...]
                 gradients = readGradients(track, startOffset, endOffset)
-                gradesUp = {pos: grade for pos, (_, grade) in gradients.items()}
+                profile = elevations is not None and track.id in elevations.shapes
+                fallback = elevations.fallback[track.id] if profile else {}
+                fallbackSplits = {pos for bounds in fallback for pos in bounds if startOffset < pos < endOffset}
+                gradesUp = {} if profile or collectElevations else {pos: grade for pos, (_, grade) in gradients.items()}
                 gradesDown = {}
                 downStartGrade = None
                 for pos, grade in sorted(gradesUp.items()):
@@ -1685,7 +1723,8 @@ def main(options):
                 try:
                     splits = findSplits(options, track, posCoords, ftmp, fpoi, fnod,
                                         useGeo, trackOffset, poiAttrs, crossingIDs, vis, signalDir,
-                                        speedChanges, splitIdOf, elementNames, gradients)
+                                        speedChanges, splitIdOf, elementNames,
+                                        {} if profile or collectElevations else gradients)
                     if mileageChanges:
                         splitIDs = {pos: ids for pos, _, _, ids in splits}
                         for pos, change in mileageChanges.items():
@@ -1693,6 +1732,27 @@ def main(options):
                                 splitIDs[pos].append(change.id)
                             else:
                                 splits.append((pos, change.id, "", [change.id]))
+                        splits.sort(key=lambda split: split[0])
+                    if collectElevations:
+                        if vis is None:
+                            elevationCoords.update(posCoords)
+                        elevationCoords = {pos: coord[:2] for pos, coord in elevationCoords.items()
+                                           if startOffset <= pos <= endOffset}
+                        elevationCoords[startOffset] = shape[0][:2]
+                        elevationCoords[endOffset] = shape[-1][:2]
+                        junctions = {pos: node for pos, node, _, _ in splits if startOffset < pos < endOffset}
+                        junctions[startOffset], junctions[endOffset] = fromNode, toNode
+                        profiles[track.id] = TrackElevation(
+                            sorted(elevationCoords.items()), junctions,
+                            {pos: z for pos, z in measurements.items() if startOffset <= pos <= endOffset},
+                            {pos: grade for pos, (_, grade) in gradients.items()})
+                        continue
+                    if profile:
+                        existing = {pos for pos, _, _, _ in splits}
+                        for pos in sorted(fallbackSplits - existing):
+                            nodeID = gradients[pos][0] if pos in gradients else "%s_grade_%s" % (track.id, pos)
+                            splits.append((pos, nodeID, "", [nodeID]))
+                            elevatedNodes[nodeID] = elevations.segments[track.id][pos]
                         splits.sort(key=lambda split: split[0])
                     for pos, sId, _, ids in splits:
                         coord = shape[0] if pos == 0 else None
@@ -1715,6 +1775,8 @@ def main(options):
                     x, y = fromPos
                     shape = [(x + kilometrageSign * (pos * options.scale - startOffset), y) for pos, _, _, _ in splits]
                     shape = [nodePositions[fromNode]] + shape + [nodePositions[toNode]]
+                if profile:
+                    shape = elevations.shapes[track.id]
 
                 name = ''
                 if track.code:
@@ -1753,7 +1815,7 @@ def main(options):
                             idAfter = "%s%.3f" % (track.id, pos)
                             idAfterAttr = ' idAfter="%s" ' % idAfter
                         origTrack[idAfter] = track.id
-                        if 1 <= pos <= length - 1:
+                        if 1 <= pos <= length - 1 or splitPos in fallbackSplits:
                             splitEdges.setdefault((track.id, sId), {})['up'] = (idBefore, idAfter)
                         splitAttrs = (attrs + getSpeedAttr(speedChanges['up'], splitPos, False, track.id)
                                       + getDistanceAttr(forwardMileage.get(splitPos))
@@ -1768,7 +1830,7 @@ def main(options):
                                 uncontrolledCons.append((idBefore, toNode, None))
                             else:
                                 uncontrolledCons.append((idBefore, sId, idAfter))
-                        if pos >= 1 and pos <= length -1:
+                        if 1 <= pos <= length - 1 or splitPos in fallbackSplits:
                             upPieces.append((pos, idAfter))
                             if isClosed(closures, startOffset, pieceStart, pos):
                                 removedEdges.add(idBefore)
@@ -1811,7 +1873,7 @@ def main(options):
                             idAfter = "%s%.3f" % (nID, nPos)
                             idAfterAttr = ' idAfter="%s" ' % idAfter
                         origTrack[idAfter] = track.id
-                        if 1 <= nPos <= length - 1:
+                        if 1 <= nPos <= length - 1 or splitPos in fallbackSplits:
                             splitEdges.setdefault((track.id, sId), {})['down'] = (idBefore, idAfter)
                         splitAttrs = (attrs + getSpeedAttr(speedChanges['down'], splitPos, True, nID)
                                       + getDistanceAttr(backwardMileage.get(-splitPos))
@@ -1826,7 +1888,7 @@ def main(options):
                                 uncontrolledCons.append((idBefore, fromNode, None))
                             else:
                                 uncontrolledCons.append((idBefore, sId, idAfter))
-                        if nPos >= 1 and nPos <= length -1:
+                        if 1 <= nPos <= length - 1 or splitPos in fallbackSplits:
                             downPieces.append((nPos, idAfter))
                             if isClosed(closures, startOffset, length - nPos, length - pieceStart):
                                 removedEdges.add(idBefore)
@@ -1844,6 +1906,19 @@ def main(options):
                     outgoingEdges[toNode].append(nID)
                     origTrack[idBefore] = track.id
                     origTrack[nID] = track.id
+
+                if fallback:
+                    splitNodes = {pos: node for pos, node, _, _ in splits if startOffset < pos < endOffset}
+                    splitNodes[startOffset], splitNodes[endOffset] = fromNode, toNode
+                    upEdges = dict(upPieces) if writeUp else {}
+                    downEdges = dict(downPieces) if writeDown else {}
+                    for (start, end), grade in fallback.items():
+                        if writeUp:
+                            edge = upEdges[start - startOffset]
+                            gradeOverrides[edge] = (splitNodes[start], splitNodes[end], grade)
+                        if writeDown:
+                            edge = downEdges[length - (end - startOffset)]
+                            gradeOverrides[edge] = (splitNodes[end], splitNodes[start], -grade)
 
                 fedg.write(ftmp.getvalue())
                 writeTrackEquipment(fpoi, track, posCoords, poiAttrs, useGeo, vis,
@@ -1956,6 +2031,9 @@ def main(options):
                         writeParam(fpoi, "absPos", bridge.absPos)
                         fpoi.write('    </poi>\n')
 
+        if collectElevations:
+            return profiles, usedNodes, useGeo
+
         # write nodes with updated coordinates
         if vis:
             # override split positions
@@ -1967,6 +2045,11 @@ def main(options):
                         if componentID in vis:
                             usedNodes[nodeID] = vis[componentID]
                             break
+        for nodeID, point in elevatedNodes.items():
+            sourceCoord = usedNodes.get(nodeID, point)
+            usedNodes[nodeID] = sourceCoord[:2] + point[2:]
+            if nodeID in allSplits:
+                allSplits[nodeID] = usedNodes[nodeID]
         jumpNodes = set()
         for edgeID, fromNode, toNode in jumps:
             jumpNodes.add(fromNode)
@@ -1980,7 +2063,8 @@ def main(options):
             shape = ' z="%s"' % coord[2] if len(coord) == 3 else ''
             if nodeID in jumpNodes:
                 # avoid strange junction shapes when attaching to jump edges at arbitrary angle
-                shape = ' shape="%s,%s %s,%s"' % (*coord, *coord)
+                corner = writeCoord(coord)
+                shape += ' shape="%s %s"' % (corner, corner)
             name = ' name=%s' % quoteattr(nodeNames[nodeID]) if nodeID in nodeNames else ''
             fnod.write('    <node id="%s" x="%s" y="%s"%s%s/>\n' % (nodeID, coord[0], coord[1], shape, name))
 
@@ -2050,16 +2134,28 @@ def main(options):
         args += ["--junctions.limit-turn-speed", "-1"]
 
     subprocess.call(args + ["-C", options.basename + ".netccfg"])
-    subprocess.call(args)
+    if subprocess.call(args) and elevations:
+        return False
 
     # call netconvert again: setting uncontrolled connections interferes with connection guessing otherwise
     args2 = [NETCONVERT, "-s", netTmp, "-o", options.net, "-x", options.con, "--no-warnings"]
+    if gradeOverrides:
+        gradeFile = options.basename + ".grades.edg.xml"
+        with sumolib.openz(gradeFile, 'w') as output:
+            sumolib.writeXMLHeader(output, root="edges", options=options)
+            for edge, (fromNode, toNode, grade) in gradeOverrides.items():
+                if edge not in removedEdges:
+                    output.write('    <edge id=%s from=%s to=%s grade=%s/>\n'
+                                 % (quoteattr(edge), quoteattr(fromNode), quoteattr(toNode), quoteattr(str(grade))))
+            output.write("</edges>\n")
+        args2 += ["-e", gradeFile]
     if removedEdges:
         # edges created by splits can only be removed after loading the network
         args2 += ["--remove-edges.explicit", ",".join(sorted(removedEdges))]
     if not useGeo:
         args2 += ["--junctions.limit-turn-speed", "-1"]
-    subprocess.call(args2)
+    if subprocess.call(args2) and elevations:
+        return False
 
     if options.detectors:
         with sumolib.openz(options.det, 'w') as fdet:
