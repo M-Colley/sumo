@@ -29,6 +29,10 @@ equipment
 # signed grades along track segments
 gradient
 
+# geometric grades and measured-height conflicts
+gradient_elevation
+gradient_elevation_conflict
+
 # induction loops for railML train detectors
 detectors
 
