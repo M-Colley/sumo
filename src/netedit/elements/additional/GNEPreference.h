@@ -21,6 +21,7 @@
 #include <config.h>
 
 #include <optional>
+#include <set>
 
 #include "GNEAdditional.h"
 
@@ -29,9 +30,14 @@
 class GNEPreference : public GNEAdditional {
 
 public:
+    explicit GNEPreference(GNENet* net);
+
     GNEPreference(GNENet* net, FileBucket* fileBucket, const std::string& routingType,
                   const std::string& priority, std::optional<std::string> vehicleClasses,
                   std::optional<std::string> vehicleTypes);
+
+    /// @brief Routing and edge types present in the current network.
+    static std::set<std::string> getRoutingTypes(const GNENet* net);
 
     GNEMoveElement* getMoveElement() const override;
     Parameterised* getParameters() override;
@@ -64,9 +70,9 @@ public:
 private:
     void setAttribute(SumoXMLAttr key, const std::string& value) override;
 
-    const std::string myRoutingType;
+    std::string myRoutingType;
     // Keep the original text so saving cannot round a small positive priority to zero.
-    const std::string myPriority;
-    const std::optional<std::string> myVehicleClasses;
-    const std::optional<std::string> myVehicleTypes;
+    std::string myPriority = "1";
+    std::optional<std::string> myVehicleClasses;
+    std::optional<std::string> myVehicleTypes;
 };

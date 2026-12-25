@@ -35,4 +35,5 @@ SPDX-License-Identifier: EPL-2.0 OR GPL-2.0-or-later
     <preference routingType="fast" priority="12" vClasses="passenger"/>
     <preference routingType="fast" priority="13" vClasses="passenger"/>
     <preference routingType="fast" priority="14" vClasses="passenger"/>
+    <preference routingType="priorityRoad" priority="0.0000000001" vClasses="passenger" vTypes="blue"/>
 </additional>

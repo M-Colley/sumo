@@ -41,6 +41,7 @@
 #include <netedit/elements/additional/GNEParkingSpace.h>
 #include <netedit/elements/additional/GNEPOI.h>
 #include <netedit/elements/additional/GNEPoly.h>
+#include <netedit/elements/additional/GNEPreference.h>
 #include <netedit/elements/additional/GNERerouter.h>
 #include <netedit/elements/additional/GNERerouterInterval.h>
 #include <netedit/elements/additional/GNERerouterSymbol.h>
@@ -3061,6 +3062,7 @@ GNENetHelper::ACTemplate::buildTemplates() {
     myTemplates[SUMO_TAG_ROUTE_PROB_REROUTE] = new GNERouteProbReroute(myNet);
     myTemplates[SUMO_TAG_ROUTEPROBE] = new GNERouteProbe(myNet);
     myTemplates[SUMO_TAG_VAPORIZER] = new GNEVaporizer(myNet);
+    myTemplates[SUMO_TAG_PREFERENCE] = new GNEPreference(myNet);
     // symbols
     myTemplates[GNE_TAG_REROUTER_SYMBOL] = new GNERerouterSymbol(myNet);
     myTemplates[GNE_TAG_VSS_SYMBOL] = new GNEVariableSpeedSignSymbol(myNet);

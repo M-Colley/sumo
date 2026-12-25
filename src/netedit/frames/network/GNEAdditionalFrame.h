@@ -41,7 +41,25 @@ class GNEAdditionalFrame : public GNEFrame {
 
 public:
     // ===========================================================================
-    // class EdgeTypeSelector
+    // class CreatePreference
+    // ===========================================================================
+
+    class CreatePreference : public FXHorizontalFrame {
+        FXDECLARE(GNEAdditionalFrame::CreatePreference)
+
+    public:
+        explicit CreatePreference(GNEAdditionalFrame* frame);
+        long onCmdCreate(FXObject*, FXSelector, void*);
+
+    protected:
+        FOX_CONSTRUCTOR(CreatePreference)
+
+    private:
+        GNEAdditionalFrame* myFrame = nullptr;
+    };
+
+    // ===========================================================================
+    // class E2MultilaneLegendModule
     // ===========================================================================
 
     class E2MultilaneLegendModule : public GNEGroupBoxModule {
@@ -134,6 +152,9 @@ protected:
     Position myLastClickedPosition;
 
 private:
+    /// @brief Create a non-visual routing preference from the current attributes.
+    bool createPreference();
+
     // @brief reste base additional object
     void resetBaseAdditionalObject();
 
@@ -145,6 +166,8 @@ private:
 
     /// @brief additional attributes editor
     GNEAttributesEditor* myAdditionalAttributesEditor = nullptr;
+
+    CreatePreference* myCreatePreference = nullptr;
 
     /// @brief Module for select a single parent additional
     GNESelectorParent* mySelectorAdditionalParent = nullptr;

@@ -1587,6 +1587,15 @@ class attrs:
             helpDialog = 15
             reset = 16
 
+    # preference
+
+    class preference:
+        class create:
+            createButton = 16
+            vClassesButton = 7
+            vTypes = 9
+            priority = 10
+
     # vaporizer
 
     class vaporizer:
